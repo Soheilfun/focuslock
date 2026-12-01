@@ -13,20 +13,20 @@ use tauri::{
 
 use cli::CliArgs;
 use native::{
-    force_foreground_raw, install_hook, is_alt_down, play_chime, remove_hook, set_blocking,
-    set_taskbar, virtual_screen, work_area, SafetyGuard,
+    desktop_wallpaper_data_url, force_foreground_raw, install_hook, is_alt_down, play_chime,
+    remove_hook, set_blocking, set_taskbar, virtual_screen, work_area, SafetyGuard,
 };
 use settings::{FocusMode, HardChallengeKind};
 use state::{AppState, TypedCommand, UiSnapshot, ViewMode};
 
-const SETUP_LOGICAL_W: f64 = 480.0;
-const SETUP_LOGICAL_H: f64 = 668.0;
-const WIDGET_BASE_W: f64 = 272.0;
-const WIDGET_BASE_H: f64 = 204.0;
-const EDITOR_LOGICAL_W: f64 = 328.0;
-const EDITOR_LOGICAL_H: f64 = 440.0;
-const CHALLENGE_LOGICAL_W: f64 = 410.0;
-const CHALLENGE_LOGICAL_H: f64 = 330.0;
+const SETUP_LOGICAL_W: f64 = 468.0;
+const SETUP_LOGICAL_H: f64 = 582.0;
+const WIDGET_BASE_W: f64 = 236.0;
+const WIDGET_BASE_H: f64 = 124.0;
+const EDITOR_LOGICAL_W: f64 = 312.0;
+const EDITOR_LOGICAL_H: f64 = 424.0;
+const CHALLENGE_LOGICAL_W: f64 = 400.0;
+const CHALLENGE_LOGICAL_H: f64 = 320.0;
 
 struct SharedState(Mutex<AppState>);
 
@@ -73,7 +73,11 @@ fn apply_click_through(win: &WebviewWindow, snap: &UiSnapshot) {
     let _ = win.set_ignore_cursor_events(ignore);
 }
 
-fn sync_window_for_state(win: &WebviewWindow, snap: &UiSnapshot, saved_pos: (Option<i32>, Option<i32>)) {
+fn sync_window_for_state(
+    win: &WebviewWindow,
+    snap: &UiSnapshot,
+    saved_pos: (Option<i32>, Option<i32>),
+) {
     let scale_factor = win.scale_factor().unwrap_or(1.0);
     match snap.view {
         ViewMode::Setup => {
@@ -126,7 +130,11 @@ fn sync_window_for_state(win: &WebviewWindow, snap: &UiSnapshot, saved_pos: (Opt
     }
 }
 
-fn sync_widget_size_only(win: &WebviewWindow, snap: &UiSnapshot, saved_pos: (Option<i32>, Option<i32>)) {
+fn sync_widget_size_only(
+    win: &WebviewWindow,
+    snap: &UiSnapshot,
+    saved_pos: (Option<i32>, Option<i32>),
+) {
     if snap.view != ViewMode::Work {
         return;
     }
@@ -172,19 +180,23 @@ fn init_window(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
 }
 
 #[tauri::command]
+fn get_wallpaper() -> Option<String> {
+    desktop_wallpaper_data_url()
+}
+
+#[tauri::command]
 fn start_session(
     app: AppHandle,
     state: State<'_, SharedState>,
     work: String,
     break_min: String,
-    long_break: String,
     cycles: String,
     mode: FocusMode,
     hard_challenge: HardChallengeKind,
 ) -> Result<UiSnapshot, String> {
     let (snap, pos) = {
         let mut guard = state.0.lock().expect("state poisoned");
-        guard.start_session(&work, &break_min, &long_break, &cycles, mode, hard_challenge)?;
+        guard.start_session(&work, &break_min, &cycles, mode, hard_challenge)?;
         (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
     if let Some(win) = app.get_webview_window("main") {
@@ -264,12 +276,11 @@ fn update_live_config(
     remaining_mins: Option<String>,
     work: String,
     break_min: String,
-    long_break: String,
     cycles: String,
 ) -> Result<UiSnapshot, String> {
     let snap = {
         let mut guard = state.0.lock().expect("state poisoned");
-        guard.update_live_config(remaining_mins.as_deref(), &work, &break_min, &long_break, &cycles)?;
+        guard.update_live_config(remaining_mins.as_deref(), &work, &break_min, &cycles)?;
         guard.snapshot()
     };
     let _ = app.emit("state-updated", &snap);
@@ -298,7 +309,6 @@ fn set_appearance(
     state: State<'_, SharedState>,
     scale: f64,
     opacity: f64,
-    opacity_bg_only: bool,
     borderless: bool,
     click_through: bool,
     mode: Option<FocusMode>,
@@ -309,7 +319,6 @@ fn set_appearance(
         guard.set_appearance(
             scale,
             opacity,
-            opacity_bg_only,
             borderless,
             click_through,
             mode,
@@ -459,6 +468,7 @@ pub fn run() {
         .manage(SharedState(Mutex::new(initial)))
         .invoke_handler(tauri::generate_handler![
             init_window,
+            get_wallpaper,
             start_session,
             stop_session,
             toggle_pause,
@@ -537,6 +547,11 @@ pub fn run() {
 
                         let alt_changed = guard.alt_held != alt_now;
                         guard.alt_held = alt_now;
+
+                        if guard.is_pre_break_warning() && !guard.pre_break_chimed {
+                            guard.pre_break_chimed = true;
+                            play_chime();
+                        }
 
                         if guard.challenge.is_hold_complete() {
                             Action::Quit

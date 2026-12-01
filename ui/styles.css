@@ -102,9 +102,9 @@ html, body, #root {
   background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 9px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   color: rgba(255, 255, 255, 0.9);
-  font-size: 12.5px;
+  font-size: 12px;
   font-family: inherit;
   cursor: pointer;
 }
@@ -113,10 +113,15 @@ html, body, #root {
   background: rgba(255, 255, 255, 0.17);
 }
 
-.fields-grid {
+.danger-chip {
+  border-color: rgba(232, 122, 94, 0.35);
+  color: #f6b09e;
+}
+
+.fields-grid.three-cols {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 12px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
 }
 
 .num-box {
@@ -124,7 +129,7 @@ html, body, #root {
   border-radius: 10px;
   background: #1c1c1c;
   border: 1px solid rgba(255, 255, 255, 0.19);
-  padding: 7px 8px;
+  padding: 8px 6px;
   color: #ffffff;
   font-size: 17px;
   font-weight: 600;
@@ -245,7 +250,7 @@ html, body, #root {
   margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 
 .check-item {
@@ -253,7 +258,7 @@ html, body, #root {
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.82);
   cursor: pointer;
 }
 
@@ -284,22 +289,22 @@ html, body, #root {
 .compact-btn {
   margin-top: 8px;
   padding: 7px 10px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
-/* ==================== ۲) کارت کوچک زمان کار ==================== */
+/* ==================== ۲) کارت کوچک زمان کار (خلوت و تمیز) ==================== */
 .widget-card {
   --w-bg-alpha: 0.96;
   --w-scale: 1;
   position: relative;
-  width: calc(100% - 20px);
-  height: calc(100% - 20px);
-  margin: 10px;
-  padding: 11px 14px 12px 14px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  margin: 8px;
+  padding: 9px 13px 10px 13px;
   border-radius: 14px;
-  background: rgba(32, 32, 32, var(--w-bg-alpha));
-  border: 1px solid rgba(255, 255, 255, calc(0.17 * var(--w-bg-alpha)));
-  box-shadow: 0 3px 16px rgba(0, 0, 0, calc(0.45 * var(--w-bg-alpha)));
+  background: rgba(28, 28, 30, var(--w-bg-alpha));
+  border: 1px solid rgba(255, 255, 255, calc(0.18 * var(--w-bg-alpha)));
+  box-shadow: 0 3px 14px rgba(0, 0, 0, calc(0.45 * var(--w-bg-alpha)));
   display: flex;
   flex-direction: column;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -309,47 +314,67 @@ html, body, #root {
   zoom: var(--w-scale);
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   height: 100%;
   position: relative;
 }
 
+/* در حالت بدون حاشیه یا شفافیت ۰، فقط ساعت و خط پیشرفت همیشه واضح می‌مانند */
 .widget-card.borderless {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
 
-.widget-card.borderless:hover,
-.widget-card.borderless.alt-active {
-  background: rgba(24, 24, 24, 0.55) !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
-}
-
-.widget-card.borderless .widget-actions,
-.widget-card.borderless .w-hint,
+.widget-card.borderless .widget-top,
 .widget-card.borderless .resize-grip {
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
-.widget-card.borderless:hover .widget-actions,
-.widget-card.borderless:hover .w-hint,
+.widget-card.borderless:hover,
+.widget-card.borderless.alt-active {
+  background: rgba(24, 24, 26, 0.52) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.widget-card.borderless:hover .widget-top,
 .widget-card.borderless:hover .resize-grip,
-.widget-card.borderless.alt-active .widget-actions {
+.widget-card.borderless.alt-active .widget-top {
   opacity: 1;
 }
 
-.widget-card.pre-break {
-  border-color: rgba(245, 158, 11, 0.65);
-  box-shadow: 0 0 18px rgba(245, 158, 11, 0.25);
+.widget-card.pre-break:not(.borderless) {
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
+}
+
+@keyframes borderlessBlink {
+  0%, 100% {
+    color: #fbbf24;
+    opacity: 1;
+    text-shadow: 0 0 14px rgba(245, 158, 11, 0.85), 0 2px 6px rgba(0, 0, 0, 0.85);
+  }
+  50% {
+    color: #ffffff;
+    opacity: 0.32;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  }
+}
+
+.widget-card.borderless.pre-break .w-clock {
+  animation: borderlessBlink 0.9s ease-in-out infinite;
 }
 
 .widget-card.editor-mode,
 .widget-card.challenge-mode {
-  background: rgba(30, 30, 30, 0.98) !important;
+  background: rgba(28, 28, 30, 0.98) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6) !important;
-  opacity: 1 !important;
+}
+
+.widget-card.editor-mode.pre-break {
+  border-color: rgba(245, 158, 11, 0.8) !important;
 }
 
 .widget-top {
@@ -367,15 +392,15 @@ html, body, #root {
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #5e9fe8;
   flex-shrink: 0;
 }
 
 .status-dot.paused {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.35);
 }
 
 .status-dot.warning {
@@ -389,73 +414,44 @@ html, body, #root {
 .w-phase {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.95);
+  color: rgba(255, 255, 255, 0.88);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .widget-actions {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .widget-actions .ghost-btn {
   font-size: 12px;
-  padding: 2px 4px;
+  padding: 2px 5px;
 }
 
-.dots-row {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 3px;
-}
-
-.cycle-dot {
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-}
-
+/* ساعت همیشه کاملاً واضح می‌ماند و با شفافیت پس‌زمینه محو نمی‌شود */
 .w-clock {
   font-size: 40px;
   font-weight: 700;
   color: #ffffff;
   direction: ltr;
   text-align: center;
-  margin: 4px 0 6px 0;
-  line-height: 1.08;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  line-height: 1.05;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
 }
 
 .w-clock.paused {
-  opacity: 0.5;
-}
-
-.warning-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.warning-badge {
-  font-size: 10.5px;
-  color: #fbbf24;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .mini-accent-btn {
-  border: none;
+  border: 1px solid rgba(245, 158, 11, 0.55);
   border-radius: 6px;
   background: rgba(245, 158, 11, 0.25);
-  border: 1px solid rgba(245, 158, 11, 0.5);
   color: #fde68a;
   font-size: 10px;
-  padding: 2px 7px;
+  padding: 1px 6px;
   cursor: pointer;
   font-family: inherit;
 }
@@ -470,7 +466,7 @@ html, body, #root {
 }
 
 .w-track {
-  height: 4px;
+  height: 3.5px;
 }
 
 .bar {
@@ -487,19 +483,11 @@ html, body, #root {
   background: #f59e0b;
 }
 
-.w-hint {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.52);
-  text-align: center;
-  margin-top: auto;
-  padding-top: 6px;
-}
-
 .resize-grip {
   position: absolute;
-  left: -4px;
+  left: -3px;
   bottom: -4px;
-  font-size: 12px;
+  font-size: 11px;
   color: rgba(255, 255, 255, 0.45);
   cursor: nwse-resize;
   padding: 2px 4px;
@@ -528,6 +516,19 @@ html, body, #root {
   font-weight: 700;
 }
 
+.ed-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .editor-section {
   padding: 8px 10px;
   border-radius: 10px;
@@ -542,7 +543,7 @@ html, body, #root {
   margin-bottom: 8px;
 }
 
-.editor-grid {
+.editor-grid.two-by-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px 8px;
@@ -553,11 +554,7 @@ html, body, #root {
   flex-direction: column;
   gap: 3px;
   font-size: 10.5px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.mini-field.full-span {
-  grid-column: span 2;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .mini-input {
@@ -581,12 +578,41 @@ html, body, #root {
   border-color: #2783de;
 }
 
-/* ==================== ۳) صفحهٔ قفل زمان استراحت ==================== */
+.editor-session-actions {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+/* ==================== ۳) صفحهٔ قفل زمان استراحت (متن‌های متعادل + بک‌گراند ویندوز) ==================== */
 .lock-panel {
   position: relative;
   width: 100%;
   height: 100%;
   background: radial-gradient(ellipse 85% 90% at 50% 35%, #163325 0%, #0c1712 100%);
+  overflow: hidden;
+}
+
+.lock-wallpaper {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.lock-wallpaper.has-image {
+  opacity: 1;
+}
+
+.lock-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 16, 13, 0.52);
+  backdrop-filter: blur(5px);
 }
 
 .lock-center {
@@ -598,39 +624,44 @@ html, body, #root {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  width: 740px;
-  max-width: 92vw;
+  width: 560px;
+  max-width: 90vw;
+  padding: 26px 28px;
+  border-radius: 20px;
+  background: rgba(14, 20, 17, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 .lock-pill {
-  background: rgba(114, 188, 143, 0.14);
+  background: rgba(114, 188, 143, 0.16);
   border-radius: 20px;
-  padding: 7px 16px;
+  padding: 5px 13px;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 7px;
 }
 
 .lock-pill-dot {
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #72bc8f;
 }
 
 .lock-pill-text {
-  font-size: 17px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #8fd3ac;
+  color: #9be0b7;
 }
 
 .l-clock {
-  font-size: 128px;
+  font-size: 76px;
   font-weight: 700;
   color: #ffffff;
   direction: ltr;
   line-height: 1.1;
-  margin: 14px 0 6px 0;
+  margin: 10px 0 8px 0;
 }
 
 .l-clock.paused {
@@ -638,54 +669,64 @@ html, body, #root {
 }
 
 .l-track {
-  width: 460px;
-  max-width: 85vw;
-  height: 6px;
+  width: 340px;
+  max-width: 80vw;
+  height: 5px;
 }
 
 .l-bar {
   background: #72bc8f;
 }
 
+.dots-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cycle-dot {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
 .l-dots {
-  margin-top: 22px;
-  gap: 6px;
+  margin-top: 14px;
 }
 
 .lock-controls {
-  margin-top: 22px;
+  margin-top: 16px;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   justify-content: center;
 }
 
 .emergency-link {
-  margin-top: 18px;
+  margin-top: 14px;
   border: 1px solid rgba(232, 122, 94, 0.35);
-  background: rgba(232, 122, 94, 0.12);
+  background: rgba(232, 122, 94, 0.14);
   color: #f3a691;
   border-radius: 9px;
-  padding: 7px 14px;
-  font-size: 12.5px;
+  padding: 6px 12px;
+  font-size: 12px;
   cursor: pointer;
   font-family: inherit;
 }
 
 .emergency-link:hover {
-  background: rgba(232, 122, 94, 0.24);
+  background: rgba(232, 122, 94, 0.25);
 }
 
 .l-msg {
-  font-size: 19px;
-  color: rgba(255, 255, 255, 0.72);
-  margin-top: 24px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 16px;
 }
 
 .l-hint {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.44);
-  margin-top: 10px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.52);
+  margin-top: 7px;
 }
 
 /* ==================== مودال چالش سخت ==================== */
@@ -693,37 +734,34 @@ html, body, #root {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   text-align: right;
 }
 
 .lock-challenge {
-  margin-top: 22px;
-  width: 430px;
-  max-width: 90vw;
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: rgba(20, 24, 22, 0.96);
+  margin-top: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(20, 24, 22, 0.94);
   border: 1px solid rgba(232, 122, 94, 0.4);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
 }
 
 .ch-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: #f49b83;
 }
 
 .ch-prompt {
-  padding: 10px;
+  padding: 9px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   direction: ltr;
   text-align: center;
   font-family: Consolas, "Courier New", monospace;
-  font-size: 13px;
-  letter-spacing: 0.4px;
+  font-size: 12.5px;
   word-break: break-all;
   color: #ffffff;
 }
@@ -736,7 +774,7 @@ html, body, #root {
   color: #ffffff;
   font-family: Consolas, "Courier New", monospace;
   font-size: 13px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   direction: ltr;
   text-align: center;
   outline: none;
@@ -744,19 +782,14 @@ html, body, #root {
   -webkit-user-select: text;
 }
 
-.ch-actions {
-  display: flex;
-  gap: 8px;
-}
-
 .hold-btn {
   width: 100%;
-  padding: 12px;
+  padding: 10px;
   border-radius: 10px;
   border: 1px solid rgba(232, 122, 94, 0.6);
   background: rgba(232, 122, 94, 0.2);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;

@@ -19,27 +19,23 @@
       </div>
 
       <p class="subtitle" data-drag-surface="true">
-        زمان‌ها را تنظیم کن و دکمهٔ شروع را بزن. در زمان کار کامپیوتر آزاد است و در زمان استراحت صفحه قفل می‌شود.
+        زمان کار و استراحت را تنظیم کن؛ در زمان کار آزادی و در زمان استراحت صفحه قفل می‌شود.
       </p>
 
       <div class="field-label" data-drag-surface="true">پیش‌تنظیم‌ها</div>
       <div id="presets" class="presets-row"></div>
 
-      <div class="fields-grid">
+      <div class="fields-grid three-cols">
         <div class="field-item">
-          <label class="field-label" for="work-box">زمان کار (دقیقه)</label>
+          <label class="field-label" for="work-box">کار (دقیقه)</label>
           <input id="work-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="30" />
         </div>
         <div class="field-item">
-          <label class="field-label" for="break-box">استراحت کوتاه (دقیقه)</label>
+          <label class="field-label" for="break-box">استراحت (دقیقه)</label>
           <input id="break-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="5" />
         </div>
         <div class="field-item">
-          <label class="field-label" for="long-box">استراحت بلند (دقیقه)</label>
-          <input id="long-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="20" />
-        </div>
-        <div class="field-item">
-          <label class="field-label" for="cycles-box">تعداد دوره‌ها</label>
+          <label class="field-label" for="cycles-box">دوره‌ها</label>
           <input id="cycles-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="4" />
         </div>
       </div>
@@ -74,14 +70,13 @@
             <input id="setup-scale" type="range" min="75" max="180" step="5" value="100" />
           </label>
           <label class="slider-item">
-            <span>شفافیت: <strong id="setup-opacity-val">96%</strong></span>
-            <input id="setup-opacity" type="range" min="20" max="100" step="2" value="96" />
+            <span>شفافیت پس‌زمینه و حاشیه: <strong id="setup-opacity-val">96%</strong></span>
+            <input id="setup-opacity" type="range" min="0" max="100" step="2" value="96" />
           </label>
         </div>
         <div class="checks-row">
-          <label class="check-item"><input id="setup-bg-only" type="checkbox" checked /> فقط پس‌زمینه شفاف</label>
-          <label class="check-item"><input id="setup-borderless" type="checkbox" /> حذف حاشیه</label>
-          <label class="check-item"><input id="setup-click-through" type="checkbox" /> عبور کلیک (Alt)</label>
+          <label class="check-item"><input id="setup-borderless" type="checkbox" /> حذف حاشیه و زمینه</label>
+          <label class="check-item"><input id="setup-click-through" type="checkbox" /> عبور کلیک (نگه‌داشتن Alt)</label>
         </div>
       </div>
 
@@ -90,61 +85,57 @@
       <button id="start-btn" class="accent-btn" type="button">شروع تمرکز</button>
     </section>
 
-    <!-- ۲) کارت کوچک زمان کار -->
+    <!-- ۲) کارت کوچک زمان کار (ساده و خلوت) -->
     <section id="widget-panel" class="card widget-card hidden" data-drag-surface="true">
       <div id="widget-compact" class="widget-compact" data-drag-surface="true">
         <div class="widget-top" data-drag-surface="true">
           <div class="widget-status" data-drag-surface="true">
             <span id="w-dot" class="status-dot"></span>
-            <span id="w-phase" class="w-phase" data-drag-surface="true">زمان کار</span>
+            <span id="w-phase" class="w-phase" data-drag-surface="true">کار ۱/۴</span>
+            <button id="w-plus5-btn" class="mini-accent-btn hidden" title="افزودن ۵ دقیقه" type="button">+۵د</button>
           </div>
           <div class="widget-actions">
-            <div id="w-dots" class="dots-row" data-drag-surface="true"></div>
             <button id="pause-btn" class="ghost-btn" title="توقف موقت (Space)" type="button">⏸</button>
-            <button id="w-skip-btn" class="ghost-btn" title="رفتن به استراحت" type="button">⏭</button>
-            <button id="stop-btn" class="ghost-btn" title="توقف کامل سشن" type="button">⏹</button>
-            <button id="edit-btn" class="ghost-btn" title="ویرایش تایمر و ظاهر" type="button">⚙</button>
+            <button id="edit-btn" class="ghost-btn" title="تنظیمات و ویرایش" type="button">⚙</button>
             <button id="w-emergency-btn" class="ghost-btn hidden" title="خروج اضطراری" type="button">🔓</button>
           </div>
         </div>
 
         <div id="w-clock" class="w-clock" data-drag-surface="true">30:00</div>
 
-        <div id="w-warning-row" class="warning-row hidden">
-          <span class="warning-badge">⏳ استراحت نزدیک است</span>
-          <button id="w-plus5-btn" class="mini-accent-btn" type="button">+۵ دقیقه</button>
-        </div>
-
         <div class="track w-track" data-drag-surface="true">
           <div id="w-bar" class="bar w-bar"></div>
         </div>
 
-        <div id="w-hint" class="w-hint" data-drag-surface="true">برای جابه‌جایی کارت را بکش</div>
         <div id="resize-grip" class="resize-grip" title="تغییر اندازه ویجت">⤢</div>
       </div>
 
-      <!-- کشوی ویرایش زنده + تنظیمات ظاهر -->
+      <!-- کشوی ویرایش زنده + کنترل‌ها + ظاهر -->
       <div id="widget-editor" class="widget-editor hidden">
         <div class="editor-header">
-          <span id="editor-title" class="editor-title">تنظیمات و ویرایش زنده</span>
+          <span id="editor-title" class="editor-title">تنظیمات و ویرایش</span>
           <button id="editor-close-btn" class="ghost-btn" type="button">✕</button>
         </div>
 
+        <div id="ed-warning-banner" class="ed-warning hidden">
+          <span id="ed-warning-text">⏳ نزدیک به پایان زمان کار!</span>
+          <button id="ed-plus5-btn" class="mini-accent-btn" type="button">+۵د</button>
+        </div>
+
         <div id="live-time-section" class="editor-section">
-          <div class="small-label">تغییر زمان همین تایمر فعلی</div>
           <div class="quick-delta-row">
             <button class="chip-btn delta-btn" data-delta="-300" type="button">-۵د</button>
             <button class="chip-btn delta-btn" data-delta="-60" type="button">-۱د</button>
             <button class="chip-btn delta-btn" data-delta="60" type="button">+۱د</button>
             <button class="chip-btn delta-btn" data-delta="300" type="button">+۵د</button>
           </div>
-          <div class="editor-grid">
+          <div class="editor-grid two-by-two">
             <label class="mini-field">
-              <span>دقیقه باقی‌مانده</span>
+              <span>باقی‌مانده (دقیقه)</span>
               <input id="ed-rem-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
             </label>
             <label class="mini-field">
-              <span>تعداد دوره‌ها</span>
+              <span>دوره‌ها</span>
               <input id="ed-cycles-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
             </label>
             <label class="mini-field">
@@ -152,33 +143,32 @@
               <input id="ed-work-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
             </label>
             <label class="mini-field">
-              <span>استراحت کوتاه</span>
+              <span>استراحت</span>
               <input id="ed-break-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
-            </label>
-            <label class="mini-field full-span">
-              <span>استراحت بلند</span>
-              <input id="ed-long-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
             </label>
           </div>
           <div id="ed-error" class="setup-error hidden"></div>
           <button id="ed-apply-btn" class="accent-btn compact-btn" type="button">اعمال زمان‌ها بدون قطع تایمر</button>
+
+          <div class="editor-session-actions">
+            <button id="w-skip-btn" class="chip-btn" type="button">⏭ رفتن به استراحت</button>
+            <button id="stop-btn" class="chip-btn danger-chip" type="button">⏹ توقف سشن</button>
+          </div>
         </div>
 
         <div class="editor-section">
-          <div class="small-label">ظاهر ویجت</div>
           <div class="sliders-row">
             <label class="slider-item">
               <span>اندازه: <strong id="ed-scale-val">100%</strong></span>
               <input id="ed-scale" type="range" min="75" max="180" step="5" value="100" />
             </label>
             <label class="slider-item">
-              <span>شفافیت: <strong id="ed-opacity-val">96%</strong></span>
-              <input id="ed-opacity" type="range" min="20" max="100" step="2" value="96" />
+              <span>شفافیت پس‌زمینه: <strong id="ed-opacity-val">96%</strong></span>
+              <input id="ed-opacity" type="range" min="0" max="100" step="2" value="96" />
             </label>
           </div>
           <div class="checks-row">
-            <label class="check-item"><input id="ed-bg-only" type="checkbox" /> فقط پس‌زمینه شفاف</label>
-            <label class="check-item"><input id="ed-borderless" type="checkbox" /> حذف حاشیه</label>
+            <label class="check-item"><input id="ed-borderless" type="checkbox" /> حذف حاشیه و زمینه</label>
             <label class="check-item"><input id="ed-click-through" type="checkbox" /> عبور کلیک (Alt)</label>
           </div>
         </div>
@@ -190,10 +180,12 @@
 
     <!-- ۳) صفحهٔ قفل زمان استراحت -->
     <section id="lock-panel" class="lock-panel hidden">
+      <div id="lock-wallpaper" class="lock-wallpaper"></div>
+      <div class="lock-scrim"></div>
       <div id="lock-center" class="lock-center">
         <div class="lock-pill">
           <span class="lock-pill-dot"></span>
-          <span id="l-phase" class="lock-pill-text">استراحت کوتاه</span>
+          <span id="l-phase" class="lock-pill-text">استراحت</span>
         </div>
 
         <div id="l-clock" class="l-clock">05:00</div>

@@ -21,15 +21,13 @@ pub enum ViewMode {
 pub enum Phase {
     Work,
     Rest,
-    LongRest,
 }
 
 impl Phase {
     pub fn label(self) -> &'static str {
         match self {
-            Phase::Work => "زمان کار",
-            Phase::Rest => "استراحت کوتاه",
-            Phase::LongRest => "استراحت بلند",
+            Phase::Work => "کار",
+            Phase::Rest => "استراحت",
         }
     }
 }
@@ -67,7 +65,6 @@ pub struct UiSnapshot {
     pub cycles: u32,
     pub work_min: u32,
     pub break_min: u32,
-    pub long_min: u32,
     pub locked: bool,
     pub paused: bool,
     pub pre_break_warning: bool,
@@ -78,7 +75,6 @@ pub struct UiSnapshot {
     pub skip_word: String,
     pub widget_scale: f64,
     pub widget_opacity: f64,
-    pub opacity_bg_only: bool,
     pub borderless: bool,
     pub click_through: bool,
     pub alt_held: bool,
@@ -173,7 +169,7 @@ impl ActiveChallenge {
             HardChallengeKind::Hold => {
                 self.step = 1;
                 self.total_steps = 1;
-                self.prompt = "دکمهٔ زیر را به مدت ۲۰ ثانیه بدون رها کردن نگه دار".to_string();
+                self.prompt = "دکمهٔ زیر را ۲۰ ثانیه بدون رها کردن نگه دار".to_string();
                 self.expected.clear();
             }
         }
@@ -309,14 +305,12 @@ pub struct AppState {
 
     pub work_min: u32,
     pub break_min: u32,
-    pub long_min: u32,
     pub cycles: u32,
     pub mode: FocusMode,
     pub hard_challenge: HardChallengeKind,
 
     pub widget_scale: f64,
     pub widget_opacity: f64,
-    pub opacity_bg_only: bool,
     pub borderless: bool,
     pub click_through: bool,
     pub widget_x: Option<i32>,
@@ -324,6 +318,7 @@ pub struct AppState {
 
     pub alt_held: bool,
     pub editor_open: bool,
+    pub pre_break_chimed: bool,
     pub challenge: ActiveChallenge,
 
     pub unlock_word: String,
@@ -335,7 +330,6 @@ impl AppState {
         let saved = load_settings();
         let work_min = if cli.work > 0 { cli.work } else { saved.work };
         let break_min = if cli.break_min > 0 { cli.break_min } else { saved.break_min };
-        let long_min = if cli.long_break > 0 { cli.long_break } else { saved.long_break };
         let cycles = if cli.cycles > 0 { cli.cycles } else { saved.cycles };
 
         Self {
@@ -351,19 +345,18 @@ impl AppState {
             typed: String::new(),
             work_min,
             break_min,
-            long_min,
             cycles,
             mode: saved.mode,
             hard_challenge: saved.hard_challenge,
             widget_scale: saved.widget_scale,
             widget_opacity: saved.widget_opacity,
-            opacity_bg_only: saved.opacity_bg_only,
             borderless: saved.borderless,
             click_through: saved.click_through,
             widget_x: saved.widget_x,
             widget_y: saved.widget_y,
             alt_held: false,
             editor_open: false,
+            pre_break_chimed: false,
             challenge: ActiveChallenge::default(),
             unlock_word: cli.unlock.to_lowercase(),
             skip_word: cli.skip_word.to_lowercase(),
@@ -374,13 +367,11 @@ impl AppState {
         let mut s = Settings {
             work: self.work_min,
             break_min: self.break_min,
-            long_break: self.long_min,
             cycles: self.cycles,
             mode: self.mode,
             hard_challenge: self.hard_challenge,
             widget_scale: self.widget_scale,
             widget_opacity: self.widget_opacity,
-            opacity_bg_only: self.opacity_bg_only,
             borderless: self.borderless,
             click_through: self.click_through,
             widget_x: self.widget_x,
@@ -400,7 +391,6 @@ impl AppState {
         match phase {
             Phase::Work => self.work_min,
             Phase::Rest => self.break_min,
-            Phase::LongRest => self.long_min,
         }
     }
 
@@ -411,11 +401,17 @@ impl AppState {
         self.end_at.saturating_duration_since(Instant::now())
     }
 
+    pub fn is_pre_break_warning(&self) -> bool {
+        let secs = self.remaining().as_secs();
+        self.view == ViewMode::Work && !self.paused && secs > 0 && secs <= 30
+    }
+
     pub fn enter_setup(&mut self) {
         self.view = ViewMode::Setup;
         self.locked = false;
         self.paused = false;
         self.editor_open = false;
+        self.pre_break_chimed = false;
         self.challenge.close();
         self.typed.clear();
     }
@@ -432,19 +428,16 @@ impl AppState {
         &mut self,
         work_raw: &str,
         break_raw: &str,
-        long_raw: &str,
         cycles_raw: &str,
         mode: FocusMode,
         hard_challenge: HardChallengeKind,
     ) -> Result<(), String> {
         let w = validate_field(work_raw, 1, 240, "زمان کار")?;
-        let b = validate_field(break_raw, 1, 120, "استراحت کوتاه")?;
-        let l = validate_field(long_raw, 1, 180, "استراحت بلند")?;
+        let b = validate_field(break_raw, 1, 120, "زمان استراحت")?;
         let c = validate_field(cycles_raw, 1, 24, "تعداد دوره‌ها")?;
 
         self.work_min = w;
         self.break_min = b;
-        self.long_min = l;
         self.cycles = c;
         self.mode = mode;
         self.hard_challenge = hard_challenge;
@@ -462,6 +455,7 @@ impl AppState {
         self.paused = false;
         self.locked = false;
         self.editor_open = false;
+        self.pre_break_chimed = false;
         self.challenge.close();
         self.view = ViewMode::Work;
         self.typed.clear();
@@ -494,6 +488,9 @@ impl AppState {
         if next > self.total_secs {
             self.total_secs = next;
         }
+        if next > 30 {
+            self.pre_break_chimed = false;
+        }
         if self.paused {
             self.paused_left = Duration::from_secs(next);
         } else {
@@ -507,15 +504,13 @@ impl AppState {
         remaining_mins_raw: Option<&str>,
         work_raw: &str,
         break_raw: &str,
-        long_raw: &str,
         cycles_raw: &str,
     ) -> Result<(), String> {
         if self.mode == FocusMode::Hard {
             return Err("در حالت سخت امکان ویرایش زمان وجود ندارد.".to_string());
         }
         let w = validate_field(work_raw, 1, 240, "زمان کار")?;
-        let b = validate_field(break_raw, 1, 120, "استراحت کوتاه")?;
-        let l = validate_field(long_raw, 1, 180, "استراحت بلند")?;
+        let b = validate_field(break_raw, 1, 120, "زمان استراحت")?;
         let c = validate_field(cycles_raw, self.cycle.max(1), 24, "تعداد دوره‌ها")?;
 
         if let Some(rem_str) = remaining_mins_raw {
@@ -525,6 +520,9 @@ impl AppState {
                 let next_secs = u64::from(rem_min) * 60;
                 if next_secs > self.total_secs {
                     self.total_secs = next_secs;
+                }
+                if next_secs > 30 {
+                    self.pre_break_chimed = false;
                 }
                 if self.paused {
                     self.paused_left = Duration::from_secs(next_secs);
@@ -536,7 +534,6 @@ impl AppState {
 
         self.work_min = w;
         self.break_min = b;
-        self.long_min = l;
         self.cycles = c;
         self.persist_settings();
         Ok(())
@@ -546,15 +543,13 @@ impl AppState {
         &mut self,
         scale: f64,
         opacity: f64,
-        opacity_bg_only: bool,
         borderless: bool,
         click_through: bool,
         mode: Option<FocusMode>,
         hard_challenge: Option<HardChallengeKind>,
     ) {
         self.widget_scale = scale.clamp(0.75, 1.80);
-        self.widget_opacity = opacity.clamp(0.20, 1.00);
-        self.opacity_bg_only = opacity_bg_only;
+        self.widget_opacity = opacity.clamp(0.0, 1.00);
         self.borderless = borderless;
         self.click_through = click_through;
         if self.view == ViewMode::Setup {
@@ -571,16 +566,13 @@ impl AppState {
     /// Advances to the next phase. Returns `true` when all cycles have finished.
     pub fn next_phase(&mut self) -> bool {
         self.editor_open = false;
+        self.pre_break_chimed = false;
         self.challenge.close();
         if self.phase == Phase::Work {
             if self.cycle >= self.cycles {
                 return true;
             }
-            self.phase = if self.cycle % 4 == 0 {
-                Phase::LongRest
-            } else {
-                Phase::Rest
-            };
+            self.phase = Phase::Rest;
             self.total_secs = u64::from(self.phase_minutes(self.phase)) * 60;
             self.end_at = Instant::now() + Duration::from_secs(self.total_secs);
             self.view = ViewMode::Rest;
@@ -647,8 +639,7 @@ impl AppState {
         } else {
             0.0
         };
-        let pre_break_warning =
-            self.view == ViewMode::Work && !self.paused && remaining_secs > 0 && remaining_secs <= 30;
+        let pre_break_warning = self.is_pre_break_warning();
 
         let vs = virtual_screen();
         let (pw, ph) = primary_screen();
@@ -665,7 +656,6 @@ impl AppState {
             cycles: self.cycles,
             work_min: self.work_min,
             break_min: self.break_min,
-            long_min: self.long_min,
             locked: self.locked,
             paused: self.paused,
             pre_break_warning,
@@ -676,7 +666,6 @@ impl AppState {
             skip_word: self.skip_word.clone(),
             widget_scale: self.widget_scale,
             widget_opacity: self.widget_opacity,
-            opacity_bg_only: self.opacity_bg_only,
             borderless: self.borderless,
             click_through: self.click_through,
             alt_held: self.alt_held,
@@ -696,8 +685,7 @@ mod tests {
         AppState::new(CliArgs {
             work: 25,
             break_min: 5,
-            long_break: 15,
-            cycles: 5,
+            cycles: 4,
             start: false,
             unlock: "unlock".to_string(),
             skip_word: "skip".to_string(),
@@ -705,21 +693,14 @@ mod tests {
     }
 
     #[test]
-    fn cycles_and_long_break_every_four() {
+    fn cycles_alternate_work_and_rest_without_long_break() {
         let mut s = make_state();
         assert!(s
-            .start_session("25", "5", "15", "5", FocusMode::Normal, HardChallengeKind::RandomText)
+            .start_session("25", "5", "4", FocusMode::Normal, HardChallengeKind::RandomText)
             .is_ok());
-        for c in 1..=4 {
+        for c in 1..=3 {
             assert!(!s.next_phase());
-            assert_eq!(
-                s.phase,
-                if c % 4 == 0 {
-                    Phase::LongRest
-                } else {
-                    Phase::Rest
-                }
-            );
+            assert_eq!(s.phase, Phase::Rest);
             assert!(s.locked);
             assert!(!s.next_phase());
             assert_eq!(s.phase, Phase::Work);
@@ -732,16 +713,14 @@ mod tests {
     fn normal_vs_hard_mode_restrictions() {
         let mut s = make_state();
         assert!(s
-            .start_session("30", "5", "20", "4", FocusMode::Hard, HardChallengeKind::Math)
+            .start_session("30", "5", "4", FocusMode::Hard, HardChallengeKind::Math)
             .is_ok());
 
-        // Hard mode blocks live edit, stop, skip, and normal unlock
         assert!(s.adjust_remaining_secs(300).is_err());
         assert!(s.stop_session().is_err());
         assert!(s.skip_current_phase().is_err());
         assert_eq!(s.push_typed_str("unlock"), TypedCommand::OpenChallenge);
 
-        // Rest pause is blocked in Hard mode
         assert!(!s.next_phase());
         s.toggle_pause();
         assert!(!s.paused);
@@ -752,18 +731,16 @@ mod tests {
     fn normal_mode_allows_live_edit_and_rest_pause() {
         let mut s = make_state();
         assert!(s
-            .start_session("30", "5", "20", "4", FocusMode::Normal, HardChallengeKind::RandomText)
+            .start_session("30", "5", "4", FocusMode::Normal, HardChallengeKind::RandomText)
             .is_ok());
         s.cycle = 2;
-        assert!(s
-            .update_live_config(Some("12"), "40", "8", "25", "4")
-            .is_ok());
-        assert_eq!(s.cycle, 2); // Current cycle preserved!
+        assert!(s.update_live_config(Some("12"), "40", "8", "4").is_ok());
+        assert_eq!(s.cycle, 2);
         assert_eq!(s.work_min, 40);
+        assert_eq!(s.break_min, 8);
         let rem = s.remaining().as_secs();
         assert!(rem >= 11 * 60 && rem <= 12 * 60);
 
-        // Rest pause works in Normal mode
         assert!(!s.next_phase());
         s.toggle_pause();
         assert!(s.paused);

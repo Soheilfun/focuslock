@@ -3,10 +3,10 @@ const { listen } = window.__TAURI__.event;
 const { getCurrentWindow } = window.__TAURI__.window;
 
 const PRESETS = [
-  { label: "۲۵ / ۵", work: 25, breakMin: 5, longBreak: 15, cycles: 4 },
-  { label: "۳۰ / ۵", work: 30, breakMin: 5, longBreak: 20, cycles: 4 },
-  { label: "۴۵ / ۱۰", work: 45, breakMin: 10, longBreak: 25, cycles: 3 },
-  { label: "۵۰ / ۱۰", work: 50, breakMin: 10, longBreak: 30, cycles: 2 },
+  { label: "۲۵ / ۵", work: 25, breakMin: 5, cycles: 4 },
+  { label: "۳۰ / ۵", work: 30, breakMin: 5, cycles: 4 },
+  { label: "۴۵ / ۱۰", work: 45, breakMin: 10, cycles: 3 },
+  { label: "۵۰ / ۱۰", work: 50, breakMin: 10, cycles: 2 },
 ];
 
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
@@ -21,13 +21,13 @@ const el = {
   widgetEditor: document.getElementById("widget-editor"),
   wChallengeBox: document.getElementById("w-challenge-box"),
   lockPanel: document.getElementById("lock-panel"),
+  lockWallpaper: document.getElementById("lock-wallpaper"),
   lockCenter: document.getElementById("lock-center"),
   lChallengeBox: document.getElementById("l-challenge-box"),
 
   presets: document.getElementById("presets"),
   workBox: document.getElementById("work-box"),
   breakBox: document.getElementById("break-box"),
-  longBox: document.getElementById("long-box"),
   cyclesBox: document.getElementById("cycles-box"),
   modeNormalBtn: document.getElementById("mode-normal-btn"),
   modeHardBtn: document.getElementById("mode-hard-btn"),
@@ -36,7 +36,6 @@ const el = {
   setupScaleVal: document.getElementById("setup-scale-val"),
   setupOpacity: document.getElementById("setup-opacity"),
   setupOpacityVal: document.getElementById("setup-opacity-val"),
-  setupBgOnly: document.getElementById("setup-bg-only"),
   setupBorderless: document.getElementById("setup-borderless"),
   setupClickThrough: document.getElementById("setup-click-through"),
   setupError: document.getElementById("setup-error"),
@@ -45,34 +44,32 @@ const el = {
 
   wDot: document.getElementById("w-dot"),
   wPhase: document.getElementById("w-phase"),
-  wDots: document.getElementById("w-dots"),
   wClock: document.getElementById("w-clock"),
-  wWarningRow: document.getElementById("w-warning-row"),
   wPlus5Btn: document.getElementById("w-plus5-btn"),
   wBar: document.getElementById("w-bar"),
-  wHint: document.getElementById("w-hint"),
   pauseBtn: document.getElementById("pause-btn"),
-  wSkipBtn: document.getElementById("w-skip-btn"),
-  stopBtn: document.getElementById("stop-btn"),
   editBtn: document.getElementById("edit-btn"),
   wEmergencyBtn: document.getElementById("w-emergency-btn"),
   resizeGrip: document.getElementById("resize-grip"),
 
   editorTitle: document.getElementById("editor-title"),
   editorCloseBtn: document.getElementById("editor-close-btn"),
+  edWarningBanner: document.getElementById("ed-warning-banner"),
+  edWarningText: document.getElementById("ed-warning-text"),
+  edPlus5Btn: document.getElementById("ed-plus5-btn"),
   liveTimeSection: document.getElementById("live-time-section"),
   edRemBox: document.getElementById("ed-rem-box"),
   edWorkBox: document.getElementById("ed-work-box"),
   edBreakBox: document.getElementById("ed-break-box"),
-  edLongBox: document.getElementById("ed-long-box"),
   edCyclesBox: document.getElementById("ed-cycles-box"),
   edError: document.getElementById("ed-error"),
   edApplyBtn: document.getElementById("ed-apply-btn"),
+  wSkipBtn: document.getElementById("w-skip-btn"),
+  stopBtn: document.getElementById("stop-btn"),
   edScale: document.getElementById("ed-scale"),
   edScaleVal: document.getElementById("ed-scale-val"),
   edOpacity: document.getElementById("ed-opacity"),
   edOpacityVal: document.getElementById("ed-opacity-val"),
-  edBgOnly: document.getElementById("ed-bg-only"),
   edBorderless: document.getElementById("ed-borderless"),
   edClickThrough: document.getElementById("ed-click-through"),
 
@@ -94,15 +91,15 @@ let selectedHardChallenge = "random_text";
 let populatedSetup = false;
 let populatedEditor = false;
 let lastChallengeRenderKey = "";
+let lastNonZeroOpacity = 0.96;
 
 function renderDots(container, total, current, sizePx, accentColor) {
   container.innerHTML = "";
-  const clampedSize = total > 8 && sizePx < 10 ? Math.max(4, Math.floor(54 / total)) : sizePx;
   for (let i = 1; i <= total; i++) {
     const dot = document.createElement("span");
     dot.className = "cycle-dot";
-    dot.style.width = `${clampedSize}px`;
-    dot.style.height = `${clampedSize}px`;
+    dot.style.width = `${sizePx}px`;
+    dot.style.height = `${sizePx}px`;
     if (i < current) {
       dot.style.background = accentColor;
       dot.style.opacity = "0.55";
@@ -128,18 +125,34 @@ function updateSetupModeUI() {
 }
 
 function applyWidgetAppearance(snap) {
-  el.widgetPanel.style.setProperty("--w-scale", String(snap.widgetScale));
-  el.widgetPanel.style.setProperty("--w-bg-alpha", String(snap.widgetOpacity));
-  if (snap.opacityBgOnly || snap.editorOpen || snap.challenge.active) {
-    el.widgetPanel.style.opacity = "1";
-  } else {
-    el.widgetPanel.style.opacity = String(snap.widgetOpacity);
+  if (snap.widgetOpacity > 0.02) {
+    lastNonZeroOpacity = snap.widgetOpacity;
   }
-  el.widgetPanel.classList.toggle("borderless", snap.borderless && !snap.editorOpen && !snap.challenge.active);
+  const isBorderless = snap.borderless || snap.widgetOpacity <= 0.02;
+  el.widgetPanel.style.setProperty("--w-scale", String(snap.widgetScale));
+  el.widgetPanel.style.setProperty("--w-bg-alpha", isBorderless ? "0" : String(snap.widgetOpacity));
+  // Clock stays 100% opaque; only background/border fade.
+  el.widgetPanel.style.opacity = "1";
+  el.widgetPanel.classList.toggle("borderless", isBorderless && !snap.editorOpen && !snap.challenge.active);
   el.widgetPanel.classList.toggle("alt-active", snap.altHeld);
-  el.widgetPanel.classList.toggle("pre-break", snap.preBreakWarning && !snap.editorOpen);
+  el.widgetPanel.classList.toggle("pre-break", snap.preBreakWarning);
   el.widgetPanel.classList.toggle("editor-mode", snap.editorOpen);
   el.widgetPanel.classList.toggle("challenge-mode", snap.challenge.active);
+}
+
+async function refreshWallpaperIfNeeded() {
+  try {
+    const dataUrl = await invoke("get_wallpaper");
+    if (dataUrl) {
+      el.lockWallpaper.style.backgroundImage = `url("${dataUrl}")`;
+      el.lockWallpaper.classList.add("has-image");
+    } else {
+      el.lockWallpaper.style.backgroundImage = "";
+      el.lockWallpaper.classList.remove("has-image");
+    }
+  } catch {
+    el.lockWallpaper.classList.remove("has-image");
+  }
 }
 
 function renderChallengeInto(container, ch) {
@@ -151,17 +164,12 @@ function renderChallengeInto(container, ch) {
   }
   container.classList.remove("hidden");
 
-  // Update hold progress bar without destroying active DOM button if same hold challenge is open.
   const renderKey = `${ch.kind}|${ch.step}|${ch.prompt}|${ch.error || ""}`;
   if (renderKey === lastChallengeRenderKey) {
     const holdBar = container.querySelector(".hold-bar");
     const holdPct = container.querySelector(".hold-pct");
-    if (holdBar) {
-      holdBar.style.width = `${(ch.holdProgress * 100).toFixed(1)}%`;
-    }
-    if (holdPct) {
-      holdPct.textContent = `${Math.round(ch.holdProgress * 100)}%`;
-    }
+    if (holdBar) holdBar.style.width = `${(ch.holdProgress * 100).toFixed(1)}%`;
+    if (holdPct) holdPct.textContent = `${Math.round(ch.holdProgress * 100)}%`;
     return;
   }
   lastChallengeRenderKey = renderKey;
@@ -254,7 +262,6 @@ function applySnapshot(snap) {
     if (prevView !== "setup" || !populatedSetup) {
       el.workBox.value = String(snap.workMin);
       el.breakBox.value = String(snap.breakMin);
-      el.longBox.value = String(snap.longMin);
       el.cyclesBox.value = String(snap.cycles);
       selectedMode = snap.mode;
       selectedHardChallenge = snap.hardChallenge;
@@ -264,8 +271,7 @@ function applySnapshot(snap) {
       el.setupScaleVal.textContent = `${Math.round(snap.widgetScale * 100)}%`;
       el.setupOpacity.value = String(Math.round(snap.widgetOpacity * 100));
       el.setupOpacityVal.textContent = `${Math.round(snap.widgetOpacity * 100)}%`;
-      el.setupBgOnly.checked = snap.opacityBgOnly;
-      el.setupBorderless.checked = snap.borderless;
+      el.setupBorderless.checked = snap.borderless || snap.widgetOpacity <= 0.02;
       el.setupClickThrough.checked = snap.clickThrough;
 
       el.setupError.classList.add("hidden");
@@ -286,12 +292,10 @@ function applySnapshot(snap) {
     renderChallengeInto(el.wChallengeBox, snap.challenge);
 
     const isHard = snap.mode === "hard";
-    el.wSkipBtn.classList.toggle("hidden", isHard);
-    el.stopBtn.classList.toggle("hidden", isHard);
     el.wEmergencyBtn.classList.toggle("hidden", !isHard);
-    el.editBtn.title = isHard ? "تنظیمات ظاهر ویجت" : "ویرایش تایمر و ظاهر";
+    el.editBtn.title = isHard ? "تنظیمات ظاهر ویجت" : "تنظیمات و ویرایش";
 
-    const cycleText = `دورهٔ ${toPersian(snap.cycle)} از ${toPersian(snap.cycles)}`;
+    const shortCycle = `${toPersian(snap.cycle)}/${toPersian(snap.cycles)}`;
     el.wDot.classList.toggle("paused", snap.paused);
     el.wDot.classList.toggle("warning", !snap.paused && snap.preBreakWarning);
     el.wDot.classList.toggle("hard", !snap.paused && !snap.preBreakWarning && isHard);
@@ -304,38 +308,32 @@ function applySnapshot(snap) {
     if (snap.paused) {
       el.pauseBtn.textContent = "▶";
       el.pauseBtn.title = "ادامه (Space)";
-      el.wPhase.textContent = `متوقف · ${cycleText}`;
+      el.wPhase.textContent = `متوقف ${shortCycle}`;
     } else {
       el.pauseBtn.textContent = "⏸";
       el.pauseBtn.title = "توقف موقت (Space)";
-      el.wPhase.textContent = isHard ? `فوکوس سخت · ${cycleText}` : `زمان کار · ${cycleText}`;
+      el.wPhase.textContent = isHard ? `فوکوس ${shortCycle}` : `کار ${shortCycle}`;
     }
 
-    el.wWarningRow.classList.toggle("hidden", !snap.preBreakWarning);
-    el.wPlus5Btn.classList.toggle("hidden", isHard);
-
-    if (snap.clickThrough && !snap.altHeld) {
-      el.wHint.textContent = "عبور کلیک فعال · کلید Alt برای جابه‌جایی";
-    } else if (snap.clickThrough && snap.altHeld) {
-      el.wHint.textContent = "Alt فعال: الان می‌توانی کارت را بگیری";
-    } else if (snap.paused) {
-      el.wHint.textContent = "برای ادامه ▶ یا Space";
-    } else if (isHard) {
-      el.wHint.textContent = "حالت سخت · خروج با 🔓 یا unlock";
-    } else {
-      el.wHint.textContent = "کارت را بکش · ⚙ ویرایش زنده";
-    }
-
-    renderDots(el.wDots, snap.cycles, snap.cycle, 7, snap.preBreakWarning ? "#f59e0b" : "#5e9fe8");
+    el.wPlus5Btn.classList.toggle("hidden", !snap.preBreakWarning || isHard);
 
     if (snap.editorOpen) {
       el.liveTimeSection.classList.toggle("hidden", isHard);
-      el.editorTitle.textContent = isHard ? "تنظیمات ظاهر ویجت" : "ویرایش زنده و ظاهر";
+      el.editorTitle.textContent = isHard
+        ? `ظاهر ویجت · ${snap.clockText}`
+        : `ویرایش و تنظیمات · ${snap.clockText}`;
+
+      // Even inside the settings drawer, show a clear pre-break warning banner!
+      el.edWarningBanner.classList.toggle("hidden", !snap.preBreakWarning);
+      if (snap.preBreakWarning) {
+        el.edWarningText.textContent = `⏳ ${toPersian(snap.remainingSecs)} ثانیه تا قفل استراحت!`;
+        el.edPlus5Btn.classList.toggle("hidden", isHard);
+      }
+
       if (!populatedEditor) {
         el.edRemBox.value = String(Math.max(1, Math.ceil(snap.remainingSecs / 60)));
         el.edWorkBox.value = String(snap.workMin);
         el.edBreakBox.value = String(snap.breakMin);
-        el.edLongBox.value = String(snap.longMin);
         el.edCyclesBox.value = String(snap.cycles);
         el.edError.classList.add("hidden");
         populatedEditor = true;
@@ -344,8 +342,7 @@ function applySnapshot(snap) {
       el.edScaleVal.textContent = `${Math.round(snap.widgetScale * 100)}%`;
       el.edOpacity.value = String(Math.round(snap.widgetOpacity * 100));
       el.edOpacityVal.textContent = `${Math.round(snap.widgetOpacity * 100)}%`;
-      el.edBgOnly.checked = snap.opacityBgOnly;
-      el.edBorderless.checked = snap.borderless;
+      el.edBorderless.checked = snap.borderless || snap.widgetOpacity <= 0.02;
       el.edClickThrough.checked = snap.clickThrough;
     } else {
       populatedEditor = false;
@@ -356,26 +353,28 @@ function applySnapshot(snap) {
   populatedEditor = false;
 
   if (snap.view === "rest") {
+    if (prevView !== "rest") {
+      refreshWallpaperIfNeeded();
+    }
     const isHard = snap.mode === "hard";
-    el.lockPanel.style.background = `radial-gradient(ellipse 85% 90% at ${snap.primaryCenterPctX}% ${snap.primaryCenterPctY * 0.8}%, #163325 0%, #0c1712 100%)`;
     el.lockCenter.style.left = `${snap.primaryCenterPctX}%`;
     el.lockCenter.style.top = `${snap.primaryCenterPctY}%`;
-    el.lPhase.textContent = `${snap.phaseLabel} · پس از دورهٔ ${toPersian(snap.cycle)} از ${toPersian(snap.cycles)}`;
+    el.lPhase.textContent = `استراحت · دورهٔ ${toPersian(snap.cycle)} از ${toPersian(snap.cycles)}`;
     el.lClock.textContent = snap.clockText;
     el.lClock.classList.toggle("paused", snap.paused);
     el.lBar.style.width = `${(snap.progress * 100).toFixed(2)}%`;
-    renderDots(el.lDots, snap.cycles, snap.cycle, 12, "#72bc8f");
+    renderDots(el.lDots, snap.cycles, snap.cycle, 9, "#72bc8f");
 
     el.lControls.classList.toggle("hidden", isHard);
     el.lEmergencyBtn.classList.toggle("hidden", !isHard);
     el.lPauseBtn.textContent = snap.paused ? "▶ ادامه استراحت" : "⏸ مکث استراحت";
 
     if (isHard) {
-      el.lHint.textContent = `حالت سخت فعال است · برای چالش خروج اضطراری: ${snap.unlockWord}`;
+      el.lHint.textContent = `حالت سخت فعال است · خروج اضطراری: ${snap.unlockWord}`;
     } else if (snap.skipWord) {
-      el.lHint.textContent = `برای رد کردن استراحت، ${snap.skipWord} را تایپ کن · برای بستن برنامه، ${snap.unlockWord}`;
+      el.lHint.textContent = `رد کردن: ${snap.skipWord} · بستن: ${snap.unlockWord}`;
     } else {
-      el.lHint.textContent = `برای بستن برنامه، ${snap.unlockWord} را تایپ کن`;
+      el.lHint.textContent = `بستن: ${snap.unlockWord}`;
     }
 
     renderChallengeInto(el.lChallengeBox, snap.challenge);
@@ -392,7 +391,6 @@ function buildPresets() {
     btn.addEventListener("click", () => {
       el.workBox.value = String(p.work);
       el.breakBox.value = String(p.breakMin);
-      el.longBox.value = String(p.longBreak);
       el.cyclesBox.value = String(p.cycles);
       el.setupError.classList.add("hidden");
     });
@@ -405,7 +403,6 @@ async function handleStartSession() {
     const snap = await invoke("start_session", {
       work: el.workBox.value,
       breakMin: el.breakBox.value,
-      longBreak: el.longBox.value,
       cycles: el.cyclesBox.value,
       mode: selectedMode,
       hardChallenge: selectedHardChallenge,
@@ -418,35 +415,36 @@ async function handleStartSession() {
   }
 }
 
-function pushSetupAppearance() {
-  const scale = Number(el.setupScale.value) / 100;
-  const opacity = Number(el.setupOpacity.value) / 100;
-  el.setupScaleVal.textContent = `${el.setupScale.value}%`;
-  el.setupOpacityVal.textContent = `${el.setupOpacity.value}%`;
-  invoke("set_appearance", {
-    scale,
-    opacity,
-    opacityBgOnly: el.setupBgOnly.checked,
-    borderless: el.setupBorderless.checked,
-    clickThrough: el.setupClickThrough.checked,
-    mode: selectedMode,
-    hardChallenge: selectedHardChallenge,
-  }).then(applySnapshot);
-}
+function pushUnifiedAppearance(scaleEl, scaleValEl, opacityEl, opacityValEl, borderlessEl, clickThroughEl, isSetup, source) {
+  let opacity = Number(opacityEl.value) / 100;
+  let borderless = borderlessEl.checked;
 
-function pushEditorAppearance() {
-  const scale = Number(el.edScale.value) / 100;
-  const opacity = Number(el.edOpacity.value) / 100;
-  el.edScaleVal.textContent = `${el.edScale.value}%`;
-  el.edOpacityVal.textContent = `${el.edOpacity.value}%`;
+  // Combined control: toggling borderless ON sets opacity to 0; toggling OFF restores previous non-zero opacity.
+  if (source === "borderless") {
+    if (borderless) {
+      if (opacity > 0.02) lastNonZeroOpacity = opacity;
+      opacity = 0;
+      opacityEl.value = "0";
+    } else {
+      opacity = lastNonZeroOpacity > 0.05 ? lastNonZeroOpacity : 0.96;
+      opacityEl.value = String(Math.round(opacity * 100));
+    }
+  } else if (source === "opacity") {
+    borderless = opacity <= 0.02;
+    borderlessEl.checked = borderless;
+  }
+
+  const scale = Number(scaleEl.value) / 100;
+  scaleValEl.textContent = `${scaleEl.value}%`;
+  opacityValEl.textContent = `${opacityEl.value}%`;
+
   invoke("set_appearance", {
     scale,
     opacity,
-    opacityBgOnly: el.edBgOnly.checked,
-    borderless: el.edBorderless.checked,
-    clickThrough: el.edClickThrough.checked,
-    mode: null,
-    hardChallenge: null,
+    borderless,
+    clickThrough: clickThroughEl.checked,
+    mode: isSetup ? selectedMode : null,
+    hardChallenge: isSetup ? selectedHardChallenge : null,
   }).then(applySnapshot);
 }
 
@@ -488,16 +486,14 @@ el.resizeGrip.addEventListener("mousedown", (e) => {
 
 window.addEventListener("mousemove", (e) => {
   if (!resizing || !lastSnap) return;
-  // Grip is bottom-left in RTL: dragging left (negative dx) or down (positive dy) enlarges widget.
   const dx = resizeStartX - e.screenX;
   const dy = e.screenY - resizeStartY;
-  const delta = (dx + dy) / 220;
+  const delta = (dx + dy) / 200;
   const nextScale = Math.min(1.8, Math.max(0.75, Math.round((resizeStartScale + delta) * 20) / 20));
   if (Math.abs(nextScale - lastSnap.widgetScale) >= 0.04) {
     invoke("set_appearance", {
       scale: nextScale,
       opacity: lastSnap.widgetOpacity,
-      opacityBgOnly: lastSnap.opacityBgOnly,
       borderless: lastSnap.borderless,
       clickThrough: lastSnap.clickThrough,
       mode: null,
@@ -545,38 +541,41 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
-// Setup event bindings
+// Setup bindings
 el.modeNormalBtn.addEventListener("click", () => {
   selectedMode = "normal";
   updateSetupModeUI();
-  pushSetupAppearance();
+  pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "mode");
 });
 el.modeHardBtn.addEventListener("click", () => {
   selectedMode = "hard";
   updateSetupModeUI();
-  pushSetupAppearance();
+  pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "mode");
 });
 for (const btn of el.hardChallengePicker.querySelectorAll(".ch-chip")) {
   btn.addEventListener("click", () => {
     selectedHardChallenge = btn.dataset.challenge;
     updateSetupModeUI();
-    pushSetupAppearance();
+    pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "mode");
   });
 }
-for (const ctrl of [el.setupScale, el.setupOpacity, el.setupBgOnly, el.setupBorderless, el.setupClickThrough]) {
-  ctrl.addEventListener("input", pushSetupAppearance);
-  ctrl.addEventListener("change", pushSetupAppearance);
-}
+
+el.setupScale.addEventListener("input", () => pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "scale"));
+el.setupOpacity.addEventListener("input", () => pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "opacity"));
+el.setupBorderless.addEventListener("change", () => pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "borderless"));
+el.setupClickThrough.addEventListener("change", () => pushUnifiedAppearance(el.setupScale, el.setupScaleVal, el.setupOpacity, el.setupOpacityVal, el.setupBorderless, el.setupClickThrough, true, "click"));
+
 el.startBtn.addEventListener("click", handleStartSession);
 el.closeBtn.addEventListener("click", () => invoke("quit_app"));
 
-// Work widget event bindings
+// Work widget bindings
 el.pauseBtn.addEventListener("click", async () => applySnapshot(await invoke("toggle_pause")));
 el.wSkipBtn.addEventListener("click", async () => applySnapshot(await invoke("skip_phase")));
 el.stopBtn.addEventListener("click", async () => applySnapshot(await invoke("stop_session")));
 el.editBtn.addEventListener("click", async () => applySnapshot(await invoke("set_editor_open", { open: true })));
 el.editorCloseBtn.addEventListener("click", async () => applySnapshot(await invoke("set_editor_open", { open: false })));
 el.wPlus5Btn.addEventListener("click", async () => applySnapshot(await invoke("adjust_remaining", { deltaSecs: 300 })));
+el.edPlus5Btn.addEventListener("click", async () => applySnapshot(await invoke("adjust_remaining", { deltaSecs: 300 })));
 el.wEmergencyBtn.addEventListener("click", async () => applySnapshot(await invoke("open_hard_challenge")));
 
 for (const btn of document.querySelectorAll(".delta-btn")) {
@@ -594,7 +593,6 @@ el.edApplyBtn.addEventListener("click", async () => {
       remainingMins: el.edRemBox.value,
       work: el.edWorkBox.value,
       breakMin: el.edBreakBox.value,
-      longBreak: el.edLongBox.value,
       cycles: el.edCyclesBox.value,
     });
     el.edError.classList.add("hidden");
@@ -605,10 +603,10 @@ el.edApplyBtn.addEventListener("click", async () => {
   }
 });
 
-for (const ctrl of [el.edScale, el.edOpacity, el.edBgOnly, el.edBorderless, el.edClickThrough]) {
-  ctrl.addEventListener("input", pushEditorAppearance);
-  ctrl.addEventListener("change", pushEditorAppearance);
-}
+el.edScale.addEventListener("input", () => pushUnifiedAppearance(el.edScale, el.edScaleVal, el.edOpacity, el.edOpacityVal, el.edBorderless, el.edClickThrough, false, "scale"));
+el.edOpacity.addEventListener("input", () => pushUnifiedAppearance(el.edScale, el.edScaleVal, el.edOpacity, el.edOpacityVal, el.edBorderless, el.edClickThrough, false, "opacity"));
+el.edBorderless.addEventListener("change", () => pushUnifiedAppearance(el.edScale, el.edScaleVal, el.edOpacity, el.edOpacityVal, el.edBorderless, el.edClickThrough, false, "borderless"));
+el.edClickThrough.addEventListener("change", () => pushUnifiedAppearance(el.edScale, el.edScaleVal, el.edOpacity, el.edOpacityVal, el.edBorderless, el.edClickThrough, false, "click"));
 
 // Rest lock screen bindings
 el.lPauseBtn.addEventListener("click", async () => applySnapshot(await invoke("toggle_pause")));

@@ -4,7 +4,6 @@
 pub struct CliArgs {
     pub work: u32,
     pub break_min: u32,
-    pub long_break: u32,
     pub cycles: u32,
     pub start: bool,
     pub unlock: String,
@@ -16,7 +15,6 @@ impl Default for CliArgs {
         Self {
             work: 0,
             break_min: 0,
-            long_break: 0,
             cycles: 0,
             start: false,
             unlock: "unlock".to_string(),
@@ -79,13 +77,6 @@ impl CliArgs {
                         }
                     }
                 }
-                "longbreak" => {
-                    if let Some(v) = next_val(&mut i) {
-                        if let Ok(n) = v.parse::<u32>() {
-                            out.long_break = n;
-                        }
-                    }
-                }
                 "cycles" => {
                     if let Some(v) = next_val(&mut i) {
                         if let Ok(n) = v.parse::<u32>() {
@@ -129,19 +120,17 @@ mod tests {
     #[test]
     fn parses_powershell_and_gnu_flags() {
         let ps = CliArgs::parse_from([
-            "-Work", "45", "-Break", "10", "-LongBreak", "25", "-Cycles", "3", "-Start",
-            "-SkipWord", "",
+            "-Work", "45", "-Break", "10", "-Cycles", "3", "-Start", "-SkipWord", "",
         ]);
         assert_eq!(ps.work, 45);
         assert_eq!(ps.break_min, 10);
-        assert_eq!(ps.long_break, 25);
         assert_eq!(ps.cycles, 3);
         assert!(ps.start);
         assert_eq!(ps.skip_word, "");
 
-        let gnu = CliArgs::parse_from(["--work=50", "--long-break", "30", "--unlock", "exit"]);
+        let gnu = CliArgs::parse_from(["--work=50", "--break", "10", "--unlock", "exit"]);
         assert_eq!(gnu.work, 50);
-        assert_eq!(gnu.long_break, 30);
+        assert_eq!(gnu.break_min, 10);
         assert_eq!(gnu.unlock, "exit");
         assert!(!gnu.start);
     }
