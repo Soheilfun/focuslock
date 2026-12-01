@@ -118,6 +118,10 @@ pub fn play_chime() {
     }
 }
 
+pub fn is_alt_down() -> bool {
+    unsafe { (GetAsyncKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0 }
+}
+
 pub fn force_foreground_raw(hwnd_raw: isize) {
     if hwnd_raw == 0 {
         return;

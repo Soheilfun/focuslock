@@ -13,15 +13,20 @@ use tauri::{
 
 use cli::CliArgs;
 use native::{
-    force_foreground_raw, install_hook, play_chime, remove_hook, set_blocking, set_taskbar,
-    virtual_screen, work_area, SafetyGuard,
+    force_foreground_raw, install_hook, is_alt_down, play_chime, remove_hook, set_blocking,
+    set_taskbar, virtual_screen, work_area, SafetyGuard,
 };
+use settings::{FocusMode, HardChallengeKind};
 use state::{AppState, TypedCommand, UiSnapshot, ViewMode};
 
-const SETUP_LOGICAL_W: f64 = 460.0;
-const SETUP_LOGICAL_H: f64 = 580.0;
-const WIDGET_LOGICAL_W: f64 = 272.0;
-const WIDGET_LOGICAL_H: f64 = 196.0;
+const SETUP_LOGICAL_W: f64 = 480.0;
+const SETUP_LOGICAL_H: f64 = 668.0;
+const WIDGET_BASE_W: f64 = 272.0;
+const WIDGET_BASE_H: f64 = 204.0;
+const EDITOR_LOGICAL_W: f64 = 328.0;
+const EDITOR_LOGICAL_H: f64 = 440.0;
+const CHALLENGE_LOGICAL_W: f64 = 410.0;
+const CHALLENGE_LOGICAL_H: f64 = 330.0;
 
 struct SharedState(Mutex<AppState>);
 
@@ -35,14 +40,48 @@ fn window_hwnd_raw(win: &WebviewWindow) -> isize {
     0
 }
 
-fn sync_window_for_view(win: &WebviewWindow, view: ViewMode) {
-    let scale = win.scale_factor().unwrap_or(1.0);
-    match view {
+fn clamp_to_work_area(x: i32, y: i32, w: i32, h: i32) -> (i32, i32) {
+    let area = work_area();
+    let max_x = area.x + (area.w - w).max(0);
+    let max_y = area.y + (area.h - h).max(0);
+    (x.clamp(area.x, max_x), y.clamp(area.y, max_y))
+}
+
+fn compute_widget_size(snap: &UiSnapshot, scale_factor: f64) -> (i32, i32) {
+    let (lw, lh) = if snap.challenge.active {
+        (CHALLENGE_LOGICAL_W, CHALLENGE_LOGICAL_H)
+    } else if snap.editor_open {
+        (EDITOR_LOGICAL_W, EDITOR_LOGICAL_H)
+    } else {
+        (
+            WIDGET_BASE_W * snap.widget_scale,
+            WIDGET_BASE_H * snap.widget_scale,
+        )
+    };
+    (
+        (lw * scale_factor).round() as i32,
+        (lh * scale_factor).round() as i32,
+    )
+}
+
+fn apply_click_through(win: &WebviewWindow, snap: &UiSnapshot) {
+    let ignore = snap.view == ViewMode::Work
+        && snap.click_through
+        && !snap.alt_held
+        && !snap.editor_open
+        && !snap.challenge.active;
+    let _ = win.set_ignore_cursor_events(ignore);
+}
+
+fn sync_window_for_state(win: &WebviewWindow, snap: &UiSnapshot, saved_pos: (Option<i32>, Option<i32>)) {
+    let scale_factor = win.scale_factor().unwrap_or(1.0);
+    match snap.view {
         ViewMode::Setup => {
             set_blocking(false);
             set_taskbar(true);
-            let pw = (SETUP_LOGICAL_W * scale).round() as i32;
-            let ph = (SETUP_LOGICAL_H * scale).round() as i32;
+            let _ = win.set_ignore_cursor_events(false);
+            let pw = (SETUP_LOGICAL_W * scale_factor).round() as i32;
+            let ph = (SETUP_LOGICAL_H * scale_factor).round() as i32;
             let area = work_area();
             let x = area.x + (area.w - pw) / 2;
             let y = area.y + (area.h - ph) / 2;
@@ -56,21 +95,25 @@ fn sync_window_for_view(win: &WebviewWindow, view: ViewMode) {
         ViewMode::Work => {
             set_blocking(false);
             set_taskbar(true);
-            let pw = (WIDGET_LOGICAL_W * scale).round() as i32;
-            let ph = (WIDGET_LOGICAL_H * scale).round() as i32;
+            let (pw, ph) = compute_widget_size(snap, scale_factor);
             let area = work_area();
-            let margin = (20.0 * scale).round() as i32;
-            let x = area.x + area.w - pw - margin;
-            let y = area.y + margin;
+            let margin = (20.0 * scale_factor).round() as i32;
+            let (raw_x, raw_y) = match saved_pos {
+                (Some(sx), Some(sy)) => (sx, sy),
+                _ => (area.x + area.w - pw - margin, area.y + margin),
+            };
+            let (x, y) = clamp_to_work_area(raw_x, raw_y, pw, ph);
 
             let _ = win.set_size(PhysicalSize::new(pw as u32, ph as u32));
             let _ = win.set_position(PhysicalPosition::new(x, y));
             let _ = win.set_always_on_top(true);
             let _ = win.show();
+            apply_click_through(win, snap);
         }
         ViewMode::Rest => {
             set_blocking(true);
             set_taskbar(false);
+            let _ = win.set_ignore_cursor_events(false);
             let vs = virtual_screen();
 
             let _ = win.set_size(PhysicalSize::new(vs.w as u32, vs.h as u32));
@@ -83,16 +126,34 @@ fn sync_window_for_view(win: &WebviewWindow, view: ViewMode) {
     }
 }
 
+fn sync_widget_size_only(win: &WebviewWindow, snap: &UiSnapshot, saved_pos: (Option<i32>, Option<i32>)) {
+    if snap.view != ViewMode::Work {
+        return;
+    }
+    let scale_factor = win.scale_factor().unwrap_or(1.0);
+    let (pw, ph) = compute_widget_size(snap, scale_factor);
+    let _ = win.set_size(PhysicalSize::new(pw as u32, ph as u32));
+    if let (Some(sx), Some(sy)) = saved_pos {
+        let (x, y) = clamp_to_work_area(sx, sy, pw, ph);
+        if (x, y) != (sx, sy) {
+            let _ = win.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+    apply_click_through(win, snap);
+}
+
 fn quit_cleanly(app: &AppHandle, state: &Mutex<AppState>) {
     {
         let mut guard = state.lock().expect("state poisoned");
         guard.allow_close = true;
         guard.locked = false;
+        guard.persist_settings();
     }
     set_blocking(false);
     set_taskbar(true);
     remove_hook();
     if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_ignore_cursor_events(false);
         let _ = win.close();
     }
     app.exit(0);
@@ -100,12 +161,12 @@ fn quit_cleanly(app: &AppHandle, state: &Mutex<AppState>) {
 
 #[tauri::command]
 fn init_window(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
-    let (view, snap) = {
+    let (snap, pos) = {
         let guard = state.0.lock().expect("state poisoned");
-        (guard.view, guard.snapshot())
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
     if let Some(win) = app.get_webview_window("main") {
-        sync_window_for_view(&win, view);
+        sync_window_for_state(&win, &snap, pos);
     }
     snap
 }
@@ -118,31 +179,34 @@ fn start_session(
     break_min: String,
     long_break: String,
     cycles: String,
+    mode: FocusMode,
+    hard_challenge: HardChallengeKind,
 ) -> Result<UiSnapshot, String> {
-    let (view, snap) = {
+    let (snap, pos) = {
         let mut guard = state.0.lock().expect("state poisoned");
-        guard.start_session(&work, &break_min, &long_break, &cycles)?;
-        (guard.view, guard.snapshot())
+        guard.start_session(&work, &break_min, &long_break, &cycles, mode, hard_challenge)?;
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
     if let Some(win) = app.get_webview_window("main") {
-        sync_window_for_view(&win, view);
+        sync_window_for_state(&win, &snap, pos);
     }
     let _ = app.emit("state-updated", &snap);
     Ok(snap)
 }
 
 #[tauri::command]
-fn enter_setup(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
-    let (view, snap) = {
+fn stop_session(app: AppHandle, state: State<'_, SharedState>) -> Result<UiSnapshot, String> {
+    let (snap, pos) = {
         let mut guard = state.0.lock().expect("state poisoned");
-        guard.enter_setup();
-        (guard.view, guard.snapshot())
+        guard.stop_session()?;
+        guard.persist_settings();
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
     if let Some(win) = app.get_webview_window("main") {
-        sync_window_for_view(&win, view);
+        sync_window_for_state(&win, &snap, pos);
     }
     let _ = app.emit("state-updated", &snap);
-    snap
+    Ok(snap)
 }
 
 #[tauri::command]
@@ -157,28 +221,199 @@ fn toggle_pause(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
 }
 
 #[tauri::command]
+fn skip_phase(app: AppHandle, state: State<'_, SharedState>) -> Result<UiSnapshot, String> {
+    let (finished, prev_view, snap, pos) = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        let prev = guard.view;
+        let finished = guard.skip_current_phase()?;
+        (finished, prev, guard.snapshot(), (guard.widget_x, guard.widget_y))
+    };
+    if finished {
+        quit_cleanly(&app, &state.0);
+        return Ok(snap);
+    }
+    play_chime();
+    if snap.view != prev_view {
+        if let Some(win) = app.get_webview_window("main") {
+            sync_window_for_state(&win, &snap, pos);
+        }
+    }
+    let _ = app.emit("state-updated", &snap);
+    Ok(snap)
+}
+
+#[tauri::command]
+fn adjust_remaining(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    delta_secs: i64,
+) -> Result<UiSnapshot, String> {
+    let snap = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        guard.adjust_remaining_secs(delta_secs)?;
+        guard.snapshot()
+    };
+    let _ = app.emit("state-updated", &snap);
+    Ok(snap)
+}
+
+#[tauri::command]
+fn update_live_config(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    remaining_mins: Option<String>,
+    work: String,
+    break_min: String,
+    long_break: String,
+    cycles: String,
+) -> Result<UiSnapshot, String> {
+    let snap = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        guard.update_live_config(remaining_mins.as_deref(), &work, &break_min, &long_break, &cycles)?;
+        guard.snapshot()
+    };
+    let _ = app.emit("state-updated", &snap);
+    Ok(snap)
+}
+
+#[tauri::command]
+fn set_editor_open(app: AppHandle, state: State<'_, SharedState>, open: bool) -> UiSnapshot {
+    let (snap, pos) = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        if guard.view == ViewMode::Work {
+            guard.editor_open = open;
+        }
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
+    };
+    if let Some(win) = app.get_webview_window("main") {
+        sync_widget_size_only(&win, &snap, pos);
+    }
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
+fn set_appearance(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    scale: f64,
+    opacity: f64,
+    opacity_bg_only: bool,
+    borderless: bool,
+    click_through: bool,
+    mode: Option<FocusMode>,
+    hard_challenge: Option<HardChallengeKind>,
+) -> UiSnapshot {
+    let (snap, pos) = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        guard.set_appearance(
+            scale,
+            opacity,
+            opacity_bg_only,
+            borderless,
+            click_through,
+            mode,
+            hard_challenge,
+        );
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
+    };
+    if let Some(win) = app.get_webview_window("main") {
+        sync_widget_size_only(&win, &snap, pos);
+    }
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
+fn open_hard_challenge(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
+    let (snap, pos) = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        let kind = guard.hard_challenge;
+        guard.editor_open = false;
+        guard.challenge.open(kind);
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
+    };
+    if let Some(win) = app.get_webview_window("main") {
+        sync_widget_size_only(&win, &snap, pos);
+        if snap.view == ViewMode::Work {
+            let _ = win.set_focus();
+        }
+    }
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
+fn close_hard_challenge(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
+    let (snap, pos) = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        guard.challenge.close();
+        (guard.snapshot(), (guard.widget_x, guard.widget_y))
+    };
+    if let Some(win) = app.get_webview_window("main") {
+        sync_widget_size_only(&win, &snap, pos);
+    }
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
+fn submit_hard_challenge(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    answer: String,
+) -> UiSnapshot {
+    let (solved, snap) = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        let solved = guard.challenge.submit_answer(&answer).unwrap_or(false);
+        (solved, guard.snapshot())
+    };
+    if solved {
+        quit_cleanly(&app, &state.0);
+        return snap;
+    }
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
+fn start_hold_challenge(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
+    let snap = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        guard.challenge.start_hold();
+        guard.snapshot()
+    };
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
+fn cancel_hold_challenge(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
+    let snap = {
+        let mut guard = state.0.lock().expect("state poisoned");
+        guard.challenge.cancel_hold();
+        guard.snapshot()
+    };
+    let _ = app.emit("state-updated", &snap);
+    snap
+}
+
+#[tauri::command]
 fn typed_key(app: AppHandle, state: State<'_, SharedState>, key: String) {
     let cmd = {
         let mut guard = state.0.lock().expect("state poisoned");
+        if guard.challenge.active {
+            return;
+        }
         guard.push_typed_str(&key)
     };
     match cmd {
         TypedCommand::Unlock => quit_cleanly(&app, &state.0),
+        TypedCommand::OpenChallenge => {
+            let _ = open_hard_challenge(app, state);
+        }
         TypedCommand::Skip => {
-            play_chime();
-            let (finished, view, snap) = {
-                let mut guard = state.0.lock().expect("state poisoned");
-                let finished = guard.next_phase();
-                (finished, guard.view, guard.snapshot())
-            };
-            if finished {
-                quit_cleanly(&app, &state.0);
-                return;
-            }
-            if let Some(win) = app.get_webview_window("main") {
-                sync_window_for_view(&win, view);
-            }
-            let _ = app.emit("state-updated", &snap);
+            let _ = skip_phase(app, state);
         }
         TypedCommand::None => {}
     }
@@ -186,6 +421,24 @@ fn typed_key(app: AppHandle, state: State<'_, SharedState>, key: String) {
 
 #[tauri::command]
 fn quit_app(app: AppHandle, state: State<'_, SharedState>) {
+    let is_hard_active = {
+        let guard = state.0.lock().expect("state poisoned");
+        guard.view != ViewMode::Setup && guard.mode == FocusMode::Hard
+    };
+    if is_hard_active {
+        let (snap, pos) = {
+            let mut guard = state.0.lock().expect("state poisoned");
+            let kind = guard.hard_challenge;
+            guard.editor_open = false;
+            guard.challenge.open(kind);
+            (guard.snapshot(), (guard.widget_x, guard.widget_y))
+        };
+        if let Some(win) = app.get_webview_window("main") {
+            sync_widget_size_only(&win, &snap, pos);
+        }
+        let _ = app.emit("state-updated", &snap);
+        return;
+    }
     quit_cleanly(&app, &state.0);
 }
 
@@ -207,14 +460,32 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             init_window,
             start_session,
-            enter_setup,
+            stop_session,
             toggle_pause,
+            skip_phase,
+            adjust_remaining,
+            update_live_config,
+            set_editor_open,
+            set_appearance,
+            open_hard_challenge,
+            close_hard_challenge,
+            submit_hard_challenge,
+            start_hold_challenge,
+            cancel_hold_challenge,
             typed_key,
             quit_app
         ])
         .on_window_event(|window, event| {
             let state = window.app_handle().state::<SharedState>();
             match event {
+                WindowEvent::Moved(pos) => {
+                    if let Ok(mut guard) = state.0.lock() {
+                        if guard.view == ViewMode::Work && !guard.editor_open && !guard.challenge.active {
+                            guard.widget_x = Some(pos.x);
+                            guard.widget_y = Some(pos.y);
+                        }
+                    }
+                }
                 WindowEvent::CloseRequested { api, .. } => {
                     let allow = state.0.lock().map(|s| s.allow_close).unwrap_or(true);
                     if !allow {
@@ -239,63 +510,89 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle().clone();
-            std::thread::spawn(move || loop {
-                std::thread::sleep(Duration::from_millis(250));
+            std::thread::spawn(move || {
+                let mut tick_count: u64 = 0;
+                loop {
+                    std::thread::sleep(Duration::from_millis(100));
+                    tick_count += 1;
 
-                let shared = handle.state::<SharedState>();
-                enum Action {
-                    None,
-                    Emit(UiSnapshot),
-                    Transition(ViewMode, UiSnapshot),
-                    Quit,
-                }
+                    let shared = handle.state::<SharedState>();
+                    let alt_now = is_alt_down();
 
-                let action = {
-                    let Ok(mut guard) = shared.0.lock() else {
-                        break;
-                    };
-                    if guard.allow_close {
-                        break;
+                    enum Action {
+                        None,
+                        Emit(UiSnapshot),
+                        UpdateCursorOnly(UiSnapshot),
+                        Transition(UiSnapshot, (Option<i32>, Option<i32>)),
+                        Quit,
                     }
-                    if guard.view == ViewMode::Setup || guard.paused {
-                        Action::None
-                    } else if guard.remaining().is_zero() {
-                        play_chime();
-                        let prev = guard.view;
-                        let finished = guard.next_phase();
-                        if finished {
-                            Action::Quit
-                        } else if guard.view != prev {
-                            Action::Transition(guard.view, guard.snapshot())
-                        } else {
-                            Action::Emit(guard.snapshot())
+
+                    let action = {
+                        let Ok(mut guard) = shared.0.lock() else {
+                            break;
+                        };
+                        if guard.allow_close {
+                            break;
                         }
-                    } else {
-                        Action::Emit(guard.snapshot())
-                    }
-                };
 
-                match action {
-                    Action::None => {}
-                    Action::Emit(snap) => {
-                        if snap.locked {
+                        let alt_changed = guard.alt_held != alt_now;
+                        guard.alt_held = alt_now;
+
+                        if guard.challenge.is_hold_complete() {
+                            Action::Quit
+                        } else if guard.view == ViewMode::Setup {
+                            Action::None
+                        } else if guard.paused && !guard.challenge.active {
+                            if alt_changed {
+                                Action::UpdateCursorOnly(guard.snapshot())
+                            } else {
+                                Action::None
+                            }
+                        } else if !guard.paused && guard.remaining().is_zero() {
+                            play_chime();
+                            let prev = guard.view;
+                            let finished = guard.next_phase();
+                            if finished {
+                                Action::Quit
+                            } else if guard.view != prev {
+                                Action::Transition(guard.snapshot(), (guard.widget_x, guard.widget_y))
+                            } else {
+                                Action::Emit(guard.snapshot())
+                            }
+                        } else if alt_changed || guard.challenge.hold_started_at.is_some() || tick_count % 2 == 0 {
+                            Action::Emit(guard.snapshot())
+                        } else {
+                            Action::None
+                        }
+                    };
+
+                    match action {
+                        Action::None => {}
+                        Action::UpdateCursorOnly(snap) => {
                             if let Some(win) = handle.get_webview_window("main") {
-                                if !win.is_focused().unwrap_or(true) {
+                                apply_click_through(&win, &snap);
+                            }
+                            let _ = handle.emit("state-updated", &snap);
+                        }
+                        Action::Emit(snap) => {
+                            if let Some(win) = handle.get_webview_window("main") {
+                                apply_click_through(&win, &snap);
+                                if snap.locked && !win.is_focused().unwrap_or(true) {
                                     force_foreground_raw(window_hwnd_raw(&win));
                                 }
                             }
+                            let _ = handle.emit("state-updated", &snap);
                         }
-                        let _ = handle.emit("state-updated", &snap);
-                    }
-                    Action::Transition(view, snap) => {
-                        if let Some(win) = handle.get_webview_window("main") {
-                            sync_window_for_view(&win, view);
+                        Action::Transition(snap, pos) => {
+                            if let Some(win) = handle.get_webview_window("main") {
+                                sync_window_for_state(&win, &snap, pos);
+                            }
+                            let _ = handle.emit("state-updated", &snap);
                         }
-                        let _ = handle.emit("state-updated", &snap);
-                    }
-                    Action::Quit => {
-                        quit_cleanly(&handle, &shared.0);
-                        break;
+                        Action::Quit => {
+                            quit_cleanly(&handle, &shared.0);
+                            break;
+                        }
                     }
                 }
             });
