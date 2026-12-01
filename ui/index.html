@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Lock</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="root">
+    <!-- ۱) صفحهٔ خوش‌آمد و تنظیمات -->
+    <section id="setup-panel" class="card setup-card hidden" data-drag-surface="true">
+      <div class="header-row" data-drag-surface="true">
+        <div class="title-group" data-drag-surface="true">
+          <span class="title-icon" data-drag-surface="true">⏱</span>
+          <h1 class="title-text" data-drag-surface="true">تایمر تمرکز</h1>
+        </div>
+        <button id="close-btn" class="ghost-btn" title="بستن برنامه" type="button">✕</button>
+      </div>
+
+      <p class="subtitle" data-drag-surface="true">
+        زمان‌ها را تنظیم کن و دکمهٔ شروع را بزن. در زمان کار، کامپیوتر آزاد است و فقط یک کارت کوچک روی صفحه می‌ماند؛ در زمان استراحت، صفحه قفل می‌شود.
+      </p>
+
+      <div class="field-label" data-drag-surface="true">پیش‌تنظیم‌ها</div>
+      <div id="presets" class="presets-row"></div>
+
+      <div class="fields-grid">
+        <div class="field-item">
+          <label class="field-label" for="work-box">زمان کار (دقیقه)</label>
+          <input id="work-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="30" />
+        </div>
+        <div class="field-item">
+          <label class="field-label" for="break-box">استراحت کوتاه (دقیقه)</label>
+          <input id="break-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="5" />
+        </div>
+        <div class="field-item">
+          <label class="field-label" for="long-box">استراحت بلند (دقیقه)</label>
+          <input id="long-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="20" />
+        </div>
+        <div class="field-item">
+          <label class="field-label" for="cycles-box">تعداد دوره‌ها</label>
+          <input id="cycles-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="4" />
+        </div>
+      </div>
+
+      <div id="setup-error" class="setup-error hidden"></div>
+
+      <button id="start-btn" class="accent-btn" type="button">شروع تمرکز</button>
+
+      <p class="footer-hint" data-drag-surface="true">
+        در زمان کار، کلید Space یا دکمهٔ ⏸ تایمر را موقتاً متوقف می‌کند. در زمان استراحت، تایپ کردن skip استراحت را رد می‌کند و تایپ کردن unlock برنامه را می‌بندد.
+      </p>
+    </section>
+
+    <!-- ۲) کارت کوچک زمان کار -->
+    <section id="widget-panel" class="card widget-card hidden" data-drag-surface="true">
+      <div class="widget-top" data-drag-surface="true">
+        <div class="widget-status" data-drag-surface="true">
+          <span id="w-dot" class="status-dot"></span>
+          <span id="w-phase" class="w-phase" data-drag-surface="true">زمان کار</span>
+        </div>
+        <div class="widget-actions">
+          <div id="w-dots" class="dots-row" data-drag-surface="true"></div>
+          <button id="pause-btn" class="ghost-btn" title="توقف موقت (Space)" type="button">⏸</button>
+          <button id="gear-btn" class="ghost-btn" title="تغییر زمان‌ها" type="button">⚙</button>
+        </div>
+      </div>
+
+      <div id="w-clock" class="w-clock" data-drag-surface="true">30:00</div>
+
+      <div class="track w-track" data-drag-surface="true">
+        <div id="w-bar" class="bar w-bar"></div>
+      </div>
+
+      <div id="w-hint" class="w-hint" data-drag-surface="true">برای جابه‌جایی، کارت را بکش</div>
+    </section>
+
+    <!-- ۳) صفحهٔ قفل زمان استراحت -->
+    <section id="lock-panel" class="lock-panel hidden">
+      <div id="lock-center" class="lock-center">
+        <div class="lock-pill">
+          <span class="lock-pill-dot"></span>
+          <span id="l-phase" class="lock-pill-text">استراحت کوتاه</span>
+        </div>
+
+        <div id="l-clock" class="l-clock">05:00</div>
+
+        <div class="track l-track">
+          <div id="l-bar" class="bar l-bar"></div>
+        </div>
+
+        <div id="l-dots" class="dots-row l-dots"></div>
+
+        <p class="l-msg">از پشت کامپیوتر بلند شو، آب بخور و به چشم‌هایت استراحت بده.</p>
+        <p id="l-hint" class="l-hint"></p>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
