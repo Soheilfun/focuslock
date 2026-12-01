@@ -589,53 +589,6 @@ pub fn run() {
                         api.prevent_close();
                     }
                 }
-                WindowEvent::ScaleFactorChanged { .. } => {
-                    if let Ok(guard) = state.0.lock() {
-                        let snap = guard.snapshot();
-                        let pos = (guard.widget_x, guard.widget_y);
-                        drop(guard);
-                        if snap.locked {
-                            if !is_secondary {
-                                if let Some(main_win) = app_handle.get_webview_window("main") {
-                                    let pm = primary_monitor();
-                                    set_topmost_bounds_raw(
-                                        window_hwnd_raw(&main_win),
-                                        pm.x,
-                                        pm.y,
-                                        pm.w,
-                                        pm.h,
-                                        true,
-                                    );
-                                }
-                            } else if let Some(idx) = window
-                                .label()
-                                .strip_prefix("lock-extra-")
-                                .and_then(|s| s.parse::<usize>().ok())
-                            {
-                                let extras: Vec<_> = all_monitors()
-                                    .into_iter()
-                                    .filter(|m| !m.is_primary)
-                                    .collect();
-                                if let Some(m) = extras.get(idx) {
-                                    if let Some(w) = app_handle.get_webview_window(window.label()) {
-                                        set_topmost_bounds_raw(
-                                            window_hwnd_raw(&w),
-                                            m.x,
-                                            m.y,
-                                            m.w,
-                                            m.h,
-                                            false,
-                                        );
-                                    }
-                                }
-                            }
-                        } else if !is_secondary && snap.view == ViewMode::Work {
-                            if let Some(w) = app_handle.get_webview_window("main") {
-                                sync_widget_size_only(&w, &snap, pos);
-                            }
-                        }
-                    }
-                }
                 WindowEvent::Focused(focused) => {
                     let lock_active = state
                         .0
