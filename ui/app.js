@@ -85,8 +85,6 @@ const el = {
   lHint: document.getElementById("l-hint"),
 };
 
-const IS_SECONDARY = new URLSearchParams(window.location.search).get("secondary") === "1";
-
 let lastSnap = null;
 let selectedMode = "normal";
 let selectedHardChallenge = "random_text";
@@ -94,7 +92,6 @@ let populatedSetup = false;
 let populatedEditor = false;
 let lastChallengeRenderKey = "";
 let lastNonZeroOpacity = 0.96;
-let secondaryWallpaperLoaded = false;
 
 function renderDots(container, total, current, sizePx, accentColor) {
   container.innerHTML = "";
@@ -254,30 +251,6 @@ function renderChallengeInto(container, ch) {
 }
 
 function applySnapshot(snap) {
-  if (IS_SECONDARY) {
-    el.setupPanel.classList.add("hidden");
-    el.widgetPanel.classList.add("hidden");
-    el.lockPanel.classList.remove("hidden");
-    el.lockCenter.style.left = "50%";
-    el.lockCenter.style.top = "50%";
-    el.lControls.classList.add("hidden");
-    el.lEmergencyBtn.classList.add("hidden");
-    el.lHint.classList.add("hidden");
-    el.lChallengeBox.classList.add("hidden");
-    el.lPhase.textContent = `استراحت · دورهٔ ${toPersian(snap.cycle)} از ${toPersian(snap.cycles)}`;
-    el.lClock.textContent = snap.clockText;
-    el.lClock.classList.toggle("paused", snap.paused);
-    el.lBar.style.width = `${(snap.progress * 100).toFixed(2)}%`;
-    renderDots(el.lDots, snap.cycles, snap.cycle, 9, "#72bc8f");
-    if (snap.view === "rest" && !secondaryWallpaperLoaded) {
-      secondaryWallpaperLoaded = true;
-      refreshWallpaperIfNeeded();
-    } else if (snap.view !== "rest") {
-      secondaryWallpaperLoaded = false;
-    }
-    return;
-  }
-
   const prevView = lastSnap ? lastSnap.view : null;
   lastSnap = snap;
 
@@ -319,7 +292,6 @@ function applySnapshot(snap) {
     renderChallengeInto(el.wChallengeBox, snap.challenge);
 
     const isHard = snap.mode === "hard";
-    el.wSkipBtn.classList.toggle("hidden", isHard);
     el.wEmergencyBtn.classList.toggle("hidden", !isHard);
     el.editBtn.title = isHard ? "تنظیمات ظاهر ویجت" : "تنظیمات و ویرایش";
 
@@ -385,8 +357,8 @@ function applySnapshot(snap) {
       refreshWallpaperIfNeeded();
     }
     const isHard = snap.mode === "hard";
-    el.lockCenter.style.left = "50%";
-    el.lockCenter.style.top = "50%";
+    el.lockCenter.style.left = `${snap.primaryCenterPctX}%`;
+    el.lockCenter.style.top = `${snap.primaryCenterPctY}%`;
     el.lPhase.textContent = `استراحت · دورهٔ ${toPersian(snap.cycle)} از ${toPersian(snap.cycles)}`;
     el.lClock.textContent = snap.clockText;
     el.lClock.classList.toggle("paused", snap.paused);
@@ -643,23 +615,6 @@ el.lStopBtn.addEventListener("click", async () => applySnapshot(await invoke("st
 el.lEmergencyBtn.addEventListener("click", async () => applySnapshot(await invoke("open_hard_challenge")));
 
 window.addEventListener("DOMContentLoaded", async () => {
-  if (IS_SECONDARY) {
-    el.setupPanel.classList.add("hidden");
-    el.widgetPanel.classList.add("hidden");
-    el.lockPanel.classList.remove("hidden");
-    el.lControls.classList.add("hidden");
-    el.lEmergencyBtn.classList.add("hidden");
-    el.lHint.classList.add("hidden");
-    secondaryWallpaperLoaded = true;
-    refreshWallpaperIfNeeded();
-    await listen("state-updated", (event) => {
-      applySnapshot(event.payload);
-    });
-    const snap = await invoke("get_snapshot");
-    applySnapshot(snap);
-    return;
-  }
-
   buildPresets();
   await listen("state-updated", (event) => {
     applySnapshot(event.payload);

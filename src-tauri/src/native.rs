@@ -1,11 +1,7 @@
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 use windows::core::w;
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint, HDC, HMONITOR, MONITORINFO,
-    MONITOR_DEFAULTTONEAREST,
-};
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
@@ -18,8 +14,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetSystemMetrics, GetWindowThreadProcessId, SetForegroundWindow,
     SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx,
     HHOOK, HWND_TOPMOST, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, MB_ICONEXCLAMATION, SM_CXSCREEN,
-    SM_CYSCREEN, SPI_GETDESKWALLPAPER, SPI_GETWORKAREA, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_KEYBOARD_LL,
+    SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    SPI_GETDESKWALLPAPER, SPI_GETWORKAREA, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE,
+    SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_KEYBOARD_LL,
 };
 
 static BLOCKING: AtomicBool = AtomicBool::new(false);
@@ -31,120 +28,6 @@ pub struct PixelRect {
     pub y: i32,
     pub w: i32,
     pub h: i32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct MonitorBounds {
-    pub x: i32,
-    pub y: i32,
-    pub w: i32,
-    pub h: i32,
-    pub work_x: i32,
-    pub work_y: i32,
-    pub work_w: i32,
-    pub work_h: i32,
-    pub is_primary: bool,
-}
-
-unsafe extern "system" fn enum_monitors_proc(
-    hmon: HMONITOR,
-    _hdc: HDC,
-    _rect: *mut RECT,
-    lparam: LPARAM,
-) -> BOOL {
-    let list = &mut *(lparam.0 as *mut Vec<MonitorBounds>);
-    let mut info = MONITORINFO {
-        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    if GetMonitorInfoW(hmon, &mut info).as_bool() {
-        let rc = info.rcMonitor;
-        let wk = info.rcWork;
-        list.push(MonitorBounds {
-            x: rc.left,
-            y: rc.top,
-            w: (rc.right - rc.left).max(1),
-            h: (rc.bottom - rc.top).max(1),
-            work_x: wk.left,
-            work_y: wk.top,
-            work_w: (wk.right - wk.left).max(1),
-            work_h: (wk.bottom - wk.top).max(1),
-            is_primary: (info.dwFlags & 1) != 0, // MONITORINFOF_PRIMARY = 1
-        });
-    }
-    BOOL(1)
-}
-
-pub fn all_monitors() -> Vec<MonitorBounds> {
-    let mut list = Vec::new();
-    unsafe {
-        let _ = EnumDisplayMonitors(
-            None,
-            None,
-            Some(enum_monitors_proc),
-            LPARAM(&mut list as *mut Vec<MonitorBounds> as isize),
-        );
-    }
-    if list.is_empty() {
-        let wa = work_area();
-        let (pw, ph) = primary_screen();
-        list.push(MonitorBounds {
-            x: 0,
-            y: 0,
-            w: pw,
-            h: ph,
-            work_x: wa.x,
-            work_y: wa.y,
-            work_w: wa.w,
-            work_h: wa.h,
-            is_primary: true,
-        });
-    }
-    list
-}
-
-pub fn primary_monitor() -> MonitorBounds {
-    let all = all_monitors();
-    all.iter()
-        .copied()
-        .find(|m| m.is_primary)
-        .unwrap_or(all[0])
-}
-
-pub fn monitor_work_area_for_point(x: i32, y: i32) -> PixelRect {
-    unsafe {
-        let hmon = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
-        let mut info = MONITORINFO {
-            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        if GetMonitorInfoW(hmon, &mut info).as_bool() {
-            let wk = info.rcWork;
-            return PixelRect {
-                x: wk.left,
-                y: wk.top,
-                w: (wk.right - wk.left).max(1),
-                h: (wk.bottom - wk.top).max(1),
-            };
-        }
-    }
-    work_area()
-}
-
-pub fn set_topmost_bounds_raw(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32, activate: bool) {
-    if hwnd_raw == 0 {
-        return;
-    }
-    let hwnd = HWND(hwnd_raw as *mut _);
-    let mut flags = SWP_SHOWWINDOW;
-    if !activate {
-        flags |= windows::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE;
-    }
-    unsafe {
-        // Set twice so any WM_DPICHANGED triggered when moving across monitors cannot deform size.
-        let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, flags);
-        let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, flags);
-    }
 }
 
 pub fn set_blocking(blocking: bool) {
@@ -381,6 +264,17 @@ pub fn work_area() -> PixelRect {
             y: 0,
             w: pw,
             h: ph,
+        }
+    }
+}
+
+pub fn virtual_screen() -> PixelRect {
+    unsafe {
+        PixelRect {
+            x: GetSystemMetrics(SM_XVIRTUALSCREEN),
+            y: GetSystemMetrics(SM_YVIRTUALSCREEN),
+            w: GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1),
+            h: GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1),
         }
     }
 }
