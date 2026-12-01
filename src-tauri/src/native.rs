@@ -39,10 +39,6 @@ pub struct MonitorBounds {
     pub y: i32,
     pub w: i32,
     pub h: i32,
-    pub work_x: i32,
-    pub work_y: i32,
-    pub work_w: i32,
-    pub work_h: i32,
     pub is_primary: bool,
 }
 
@@ -59,16 +55,11 @@ unsafe extern "system" fn enum_monitors_proc(
     };
     if GetMonitorInfoW(hmon, &mut info).as_bool() {
         let rc = info.rcMonitor;
-        let wk = info.rcWork;
         list.push(MonitorBounds {
             x: rc.left,
             y: rc.top,
             w: (rc.right - rc.left).max(1),
             h: (rc.bottom - rc.top).max(1),
-            work_x: wk.left,
-            work_y: wk.top,
-            work_w: (wk.right - wk.left).max(1),
-            work_h: (wk.bottom - wk.top).max(1),
             is_primary: (info.dwFlags & 1) != 0, // MONITORINFOF_PRIMARY = 1
         });
     }
@@ -86,17 +77,12 @@ pub fn all_monitors() -> Vec<MonitorBounds> {
         );
     }
     if list.is_empty() {
-        let wa = work_area();
         let (pw, ph) = primary_screen();
         list.push(MonitorBounds {
             x: 0,
             y: 0,
             w: pw,
             h: ph,
-            work_x: wa.x,
-            work_y: wa.y,
-            work_w: wa.w,
-            work_h: wa.h,
             is_primary: true,
         });
     }
