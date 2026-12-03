@@ -79,6 +79,8 @@ const el = {
   lDots: document.getElementById("l-dots"),
   lControls: document.getElementById("l-controls"),
   lPauseBtn: document.getElementById("l-pause-btn"),
+  lPauseIcon: document.getElementById("l-pause-icon"),
+  lPauseLabel: document.getElementById("l-pause-label"),
   lSkipBtn: document.getElementById("l-skip-btn"),
   lStopBtn: document.getElementById("l-stop-btn"),
   lEmergencyBtn: document.getElementById("l-emergency-btn"),
@@ -92,6 +94,11 @@ let populatedSetup = false;
 let populatedEditor = false;
 let lastChallengeRenderKey = "";
 let lastNonZeroOpacity = 0.96;
+
+const ICON_PAUSE_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>';
+const ICON_PLAY_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
 
 function renderDots(container, total, current, sizePx, accentColor) {
   container.innerHTML = "";
@@ -357,8 +364,8 @@ function applySnapshot(snap) {
       refreshWallpaperIfNeeded();
     }
     const isHard = snap.mode === "hard";
-    el.lockCenter.style.left = `${snap.primaryCenterPctX}%`;
-    el.lockCenter.style.top = `${snap.primaryCenterPctY}%`;
+    el.lockCenter.style.left = "50%";
+    el.lockCenter.style.top = "50%";
     el.lPhase.textContent = `استراحت · دورهٔ ${toPersian(snap.cycle)} از ${toPersian(snap.cycles)}`;
     el.lClock.textContent = snap.clockText;
     el.lClock.classList.toggle("paused", snap.paused);
@@ -367,7 +374,8 @@ function applySnapshot(snap) {
 
     el.lControls.classList.toggle("hidden", isHard);
     el.lEmergencyBtn.classList.toggle("hidden", !isHard);
-    el.lPauseBtn.textContent = snap.paused ? "▶ ادامه استراحت" : "⏸ مکث استراحت";
+    el.lPauseIcon.innerHTML = snap.paused ? ICON_PLAY_SVG : ICON_PAUSE_SVG;
+    el.lPauseLabel.textContent = snap.paused ? "ادامه استراحت" : "مکث استراحت";
 
     if (isHard) {
       el.lHint.textContent = `حالت سخت فعال است · خروج اضطراری: ${snap.unlockWord}`;

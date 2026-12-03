@@ -7,14 +7,15 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewWindow,
-    WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 use cli::CliArgs;
 use native::{
-    desktop_wallpaper_data_url, force_foreground_raw, install_hook, is_alt_down, play_chime,
-    remove_hook, set_blocking, set_taskbar, virtual_screen, work_area, SafetyGuard,
+    desktop_wallpaper_data_url, force_foreground_raw, install_hook, is_alt_down,
+    is_foreground_our_process, play_chime, primary_screen, remove_hook, set_blocking, set_taskbar,
+    work_area, SafetyGuard,
 };
 use settings::{FocusMode, HardChallengeKind};
 use state::{AppState, TypedCommand, UiSnapshot, ViewMode};
@@ -73,7 +74,82 @@ fn apply_click_through(win: &WebviewWindow, snap: &UiSnapshot) {
     let _ = win.set_ignore_cursor_events(ignore);
 }
 
+/// Returns unique physical monitor rectangles `(x, y, w, h)` with the primary monitor first.
+/// Duplicated/cloned monitors sharing the exact same rect are deduplicated into one entry.
+fn distinct_monitors(win: &WebviewWindow) -> Vec<(i32, i32, u32, u32)> {
+    let mut rects: Vec<(i32, i32, u32, u32)> = Vec::new();
+
+    if let Ok(Some(pm)) = win.primary_monitor() {
+        let p = pm.position();
+        let s = pm.size();
+        rects.push((p.x, p.y, s.width.max(1), s.height.max(1)));
+    }
+
+    if let Ok(list) = win.available_monitors() {
+        for m in list {
+            let p = m.position();
+            let s = m.size();
+            let rect = (p.x, p.y, s.width.max(1), s.height.max(1));
+            if !rects.contains(&rect) {
+                rects.push(rect);
+            }
+        }
+    }
+
+    if rects.is_empty() {
+        let (pw, ph) = primary_screen();
+        rects.push((0, 0, pw as u32, ph as u32));
+    }
+    rects
+}
+
+fn close_secondary_lock_windows(app: &AppHandle) {
+    for (label, win) in app.webview_windows() {
+        if label.starts_with("lock-") {
+            let _ = win.destroy();
+        }
+    }
+}
+
+fn sync_secondary_lock_windows(app: &AppHandle, monitors: &[(i32, i32, u32, u32)]) {
+    // Destroy any extra lock windows if monitor count shrank.
+    for (label, win) in app.webview_windows() {
+        if let Some(idx_str) = label.strip_prefix("lock-") {
+            if let Ok(idx) = idx_str.parse::<usize>() {
+                if idx == 0 || idx >= monitors.len() {
+                    let _ = win.destroy();
+                }
+            }
+        }
+    }
+
+    for (idx, &(x, y, w, h)) in monitors.iter().enumerate().skip(1) {
+        let label = format!("lock-{idx}");
+        if let Some(existing) = app.get_webview_window(&label) {
+            let _ = existing.set_size(PhysicalSize::new(w, h));
+            let _ = existing.set_position(PhysicalPosition::new(x, y));
+            let _ = existing.set_always_on_top(true);
+            let _ = existing.show();
+        } else if let Ok(created) =
+            WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+                .title("Focus Lock")
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .resizable(false)
+                .skip_taskbar(true)
+                .always_on_top(true)
+                .visible(false)
+                .build()
+        {
+            let _ = created.set_size(PhysicalSize::new(w, h));
+            let _ = created.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+}
+
 fn sync_window_for_state(
+    app: &AppHandle,
     win: &WebviewWindow,
     snap: &UiSnapshot,
     saved_pos: (Option<i32>, Option<i32>),
@@ -81,6 +157,7 @@ fn sync_window_for_state(
     let scale_factor = win.scale_factor().unwrap_or(1.0);
     match snap.view {
         ViewMode::Setup => {
+            close_secondary_lock_windows(app);
             set_blocking(false);
             set_taskbar(true);
             let _ = win.set_ignore_cursor_events(false);
@@ -97,6 +174,7 @@ fn sync_window_for_state(
             let _ = win.set_focus();
         }
         ViewMode::Work => {
+            close_secondary_lock_windows(app);
             set_blocking(false);
             set_taskbar(true);
             let (pw, ph) = compute_widget_size(snap, scale_factor);
@@ -118,12 +196,15 @@ fn sync_window_for_state(
             set_blocking(true);
             set_taskbar(false);
             let _ = win.set_ignore_cursor_events(false);
-            let vs = virtual_screen();
 
-            let _ = win.set_size(PhysicalSize::new(vs.w as u32, vs.h as u32));
-            let _ = win.set_position(PhysicalPosition::new(vs.x, vs.y));
+            let monitors = distinct_monitors(win);
+            let (mx, my, mw, mh) = monitors[0];
+            let _ = win.set_size(PhysicalSize::new(mw, mh));
+            let _ = win.set_position(PhysicalPosition::new(mx, my));
             let _ = win.set_always_on_top(true);
             let _ = win.show();
+
+            sync_secondary_lock_windows(app, &monitors);
             let raw = window_hwnd_raw(win);
             force_foreground_raw(raw);
         }
@@ -160,6 +241,7 @@ fn quit_cleanly(app: &AppHandle, state: &Mutex<AppState>) {
     set_blocking(false);
     set_taskbar(true);
     remove_hook();
+    close_secondary_lock_windows(app);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.set_ignore_cursor_events(false);
         let _ = win.close();
@@ -168,13 +250,33 @@ fn quit_cleanly(app: &AppHandle, state: &Mutex<AppState>) {
 }
 
 #[tauri::command]
-fn init_window(app: AppHandle, state: State<'_, SharedState>) -> UiSnapshot {
+fn init_window(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, SharedState>,
+) -> UiSnapshot {
     let (snap, pos) = {
         let guard = state.0.lock().expect("state poisoned");
         (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
-    if let Some(win) = app.get_webview_window("main") {
-        sync_window_for_state(&win, &snap, pos);
+    if window.label() == "main" {
+        sync_window_for_state(&app, &window, &snap, pos);
+    } else if snap.view == ViewMode::Rest {
+        if let Some(idx) = window
+            .label()
+            .strip_prefix("lock-")
+            .and_then(|s| s.parse::<usize>().ok())
+        {
+            if let Some(main_win) = app.get_webview_window("main") {
+                let monitors = distinct_monitors(&main_win);
+                if let Some(&(x, y, w, h)) = monitors.get(idx) {
+                    let _ = window.set_size(PhysicalSize::new(w, h));
+                    let _ = window.set_position(PhysicalPosition::new(x, y));
+                }
+            }
+        }
+        let _ = window.set_always_on_top(true);
+        let _ = window.show();
     }
     snap
 }
@@ -200,7 +302,7 @@ fn start_session(
         (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
     if let Some(win) = app.get_webview_window("main") {
-        sync_window_for_state(&win, &snap, pos);
+        sync_window_for_state(&app, &win, &snap, pos);
     }
     let _ = app.emit("state-updated", &snap);
     Ok(snap)
@@ -215,7 +317,7 @@ fn stop_session(app: AppHandle, state: State<'_, SharedState>) -> Result<UiSnaps
         (guard.snapshot(), (guard.widget_x, guard.widget_y))
     };
     if let Some(win) = app.get_webview_window("main") {
-        sync_window_for_state(&win, &snap, pos);
+        sync_window_for_state(&app, &win, &snap, pos);
     }
     let _ = app.emit("state-updated", &snap);
     Ok(snap)
@@ -247,7 +349,7 @@ fn skip_phase(app: AppHandle, state: State<'_, SharedState>) -> Result<UiSnapsho
     play_chime();
     if snap.view != prev_view {
         if let Some(win) = app.get_webview_window("main") {
-            sync_window_for_state(&win, &snap, pos);
+            sync_window_for_state(&app, &win, &snap, pos);
         }
     }
     let _ = app.emit("state-updated", &snap);
@@ -489,15 +591,24 @@ pub fn run() {
             let state = window.app_handle().state::<SharedState>();
             match event {
                 WindowEvent::Moved(pos) => {
-                    if let Ok(mut guard) = state.0.lock() {
-                        if guard.view == ViewMode::Work && !guard.editor_open && !guard.challenge.active {
-                            guard.widget_x = Some(pos.x);
-                            guard.widget_y = Some(pos.y);
+                    if window.label() == "main" {
+                        if let Ok(mut guard) = state.0.lock() {
+                            if guard.view == ViewMode::Work
+                                && !guard.editor_open
+                                && !guard.challenge.active
+                            {
+                                guard.widget_x = Some(pos.x);
+                                guard.widget_y = Some(pos.y);
+                            }
                         }
                     }
                 }
                 WindowEvent::CloseRequested { api, .. } => {
-                    let allow = state.0.lock().map(|s| s.allow_close).unwrap_or(true);
+                    let allow = state
+                        .0
+                        .lock()
+                        .map(|s| s.allow_close || (window.label() != "main" && !s.locked))
+                        .unwrap_or(true);
                     if !allow {
                         api.prevent_close();
                     }
@@ -508,7 +619,7 @@ pub fn run() {
                         .lock()
                         .map(|s| s.locked && !s.allow_close)
                         .unwrap_or(false);
-                    if lock_active {
+                    if lock_active && !is_foreground_our_process() {
                         if let Some(win) = window.app_handle().get_webview_window("main") {
                             let _ = win.set_always_on_top(true);
                             force_foreground_raw(window_hwnd_raw(&win));
@@ -574,7 +685,10 @@ pub fn run() {
                             } else {
                                 Action::Emit(guard.snapshot())
                             }
-                        } else if alt_changed || guard.challenge.hold_started_at.is_some() || tick_count % 2 == 0 {
+                        } else if alt_changed
+                            || guard.challenge.hold_started_at.is_some()
+                            || tick_count % 2 == 0
+                        {
                             Action::Emit(guard.snapshot())
                         } else {
                             Action::None
@@ -592,7 +706,7 @@ pub fn run() {
                         Action::Emit(snap) => {
                             if let Some(win) = handle.get_webview_window("main") {
                                 apply_click_through(&win, &snap);
-                                if snap.locked && !win.is_focused().unwrap_or(true) {
+                                if snap.locked && !is_foreground_our_process() {
                                     force_foreground_raw(window_hwnd_raw(&win));
                                 }
                             }
@@ -600,7 +714,7 @@ pub fn run() {
                         }
                         Action::Transition(snap, pos) => {
                             if let Some(win) = handle.get_webview_window("main") {
-                                sync_window_for_state(&win, &snap, pos);
+                                sync_window_for_state(&handle, &win, &snap, pos);
                             }
                             let _ = handle.emit("state-updated", &snap);
                         }

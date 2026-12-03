@@ -11,7 +11,9 @@ html, body, #root {
   height: 100%;
   background: transparent;
   overflow: hidden;
-  font-family: "Segoe UI", Tahoma, sans-serif;
+  font-family: "Vazirmatn", "Segoe UI Variable Text", "Segoe UI", Tahoma, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   color: #ffffff;
 }
 
@@ -585,7 +587,18 @@ html, body, #root {
   gap: 6px;
 }
 
-/* ==================== ۳) صفحهٔ قفل زمان استراحت (متن‌های متعادل + بک‌گراند ویندوز) ==================== */
+/* ==================== ۳) صفحهٔ قفل زمان استراحت (نرم، خوانا و آرامش‌بخش + بک‌گراند ویندوز) ==================== */
+@keyframes lockCardIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
 .lock-panel {
   position: relative;
   width: 100%;
@@ -601,7 +614,7 @@ html, body, #root {
   background-position: center;
   background-repeat: no-repeat;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.45s ease;
 }
 
 .lock-wallpaper.has-image {
@@ -611,8 +624,8 @@ html, body, #root {
 .lock-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(10, 16, 13, 0.52);
-  backdrop-filter: blur(5px);
+  background: rgba(10, 16, 13, 0.48);
+  backdrop-filter: blur(7px);
 }
 
 .lock-center {
@@ -624,109 +637,191 @@ html, body, #root {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  width: 560px;
+  width: 540px;
   max-width: 90vw;
-  padding: 26px 28px;
-  border-radius: 20px;
-  background: rgba(14, 20, 17, 0.56);
+  padding: 30px 32px;
+  border-radius: 26px;
+  background: rgba(15, 22, 19, 0.56);
+  backdrop-filter: blur(20px) saturate(120%);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+  animation: lockCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .lock-pill {
-  background: rgba(114, 188, 143, 0.16);
-  border-radius: 20px;
-  padding: 5px 13px;
+  background: rgba(114, 188, 143, 0.15);
+  border: 1px solid rgba(155, 224, 183, 0.2);
+  border-radius: 999px;
+  padding: 6px 15px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 .lock-pill-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #72bc8f;
+  background: #7cd49e;
+  box-shadow: 0 0 8px rgba(124, 212, 158, 0.65);
 }
 
 .lock-pill-text {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #9be0b7;
+  font-size: 13px;
+  font-weight: 500;
+  color: #a9e6c1;
 }
 
 .l-clock {
-  font-size: 76px;
-  font-weight: 700;
-  color: #ffffff;
+  font-size: 72px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+  color: #f8faf9;
   direction: ltr;
-  line-height: 1.1;
-  margin: 10px 0 8px 0;
+  line-height: 1.08;
+  margin: 14px 0 10px 0;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.22s ease;
 }
 
 .l-clock.paused {
-  opacity: 0.5;
+  opacity: 0.48;
 }
 
 .l-track {
-  width: 340px;
-  max-width: 80vw;
+  width: 330px;
+  max-width: 78vw;
   height: 5px;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .l-bar {
-  background: #72bc8f;
+  background: linear-gradient(90deg, #68c18b, #8be0ad);
+  transition: width 0.22s linear;
 }
 
 .dots-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .cycle-dot {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.2);
+  transition: background 0.2s ease, opacity 0.2s ease;
 }
 
 .l-dots {
-  margin-top: 14px;
+  margin-top: 15px;
 }
 
 .lock-controls {
-  margin-top: 16px;
+  margin-top: 20px;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
   justify-content: center;
 }
 
+.lock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.lock-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.26);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.lock-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.lock-btn-primary {
+  background: rgba(114, 188, 143, 0.16);
+  border-color: rgba(143, 211, 172, 0.28);
+  color: #d6f5e3;
+}
+
+.lock-btn-primary:hover {
+  background: rgba(114, 188, 143, 0.26);
+  border-color: rgba(143, 211, 172, 0.42);
+}
+
+.lock-btn-danger {
+  color: rgba(255, 210, 198, 0.92);
+}
+
+.lock-btn-danger:hover {
+  background: rgba(232, 122, 94, 0.18);
+  border-color: rgba(232, 122, 94, 0.36);
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.btn-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
 .emergency-link {
-  margin-top: 14px;
-  border: 1px solid rgba(232, 122, 94, 0.35);
-  background: rgba(232, 122, 94, 0.14);
-  color: #f3a691;
-  border-radius: 9px;
-  padding: 6px 12px;
-  font-size: 12px;
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(232, 122, 94, 0.32);
+  background: rgba(232, 122, 94, 0.12);
+  color: #f6b29f;
+  border-radius: 12px;
+  padding: 8px 15px;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
   font-family: inherit;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
 }
 
 .emergency-link:hover {
-  background: rgba(232, 122, 94, 0.25);
+  background: rgba(232, 122, 94, 0.22);
+  border-color: rgba(232, 122, 94, 0.48);
+  transform: translateY(-1px);
 }
 
 .l-msg {
   font-size: 14px;
+  line-height: 1.7;
   color: rgba(255, 255, 255, 0.8);
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .l-hint {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.52);
-  margin-top: 7px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 6px;
 }
 
 /* ==================== مودال چالش سخت ==================== */

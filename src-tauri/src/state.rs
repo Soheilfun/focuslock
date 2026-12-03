@@ -3,7 +3,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 
 use crate::cli::CliArgs;
-use crate::native::{primary_screen, virtual_screen};
 use crate::settings::{
     load_settings, save_settings, FocusMode, HardChallengeKind, Settings,
 };
@@ -80,8 +79,6 @@ pub struct UiSnapshot {
     pub alt_held: bool,
     pub editor_open: bool,
     pub challenge: HardChallengeSnapshot,
-    pub primary_center_pct_x: f64,
-    pub primary_center_pct_y: f64,
 }
 
 pub fn normalize_digits(raw: &str) -> String {
@@ -641,11 +638,6 @@ impl AppState {
         };
         let pre_break_warning = self.is_pre_break_warning();
 
-        let vs = virtual_screen();
-        let (pw, ph) = primary_screen();
-        let cx = ((-vs.x) as f64 + pw as f64 * 0.5) / vs.w as f64 * 100.0;
-        let cy = ((-vs.y) as f64 + ph as f64 * 0.5) / vs.h as f64 * 100.0;
-
         UiSnapshot {
             view: self.view,
             phase: self.phase,
@@ -671,8 +663,6 @@ impl AppState {
             alt_held: self.alt_held,
             editor_open: self.editor_open,
             challenge: self.challenge.snapshot(),
-            primary_center_pct_x: cx.clamp(10.0, 90.0),
-            primary_center_pct_y: cy.clamp(10.0, 90.0),
         }
     }
 }

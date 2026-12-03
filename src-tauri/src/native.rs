@@ -4,7 +4,7 @@ use windows::core::w;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SetFocus, VK_CONTROL, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RWIN,
     VK_SNAPSHOT, VK_TAB,
@@ -14,9 +14,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetSystemMetrics, GetWindowThreadProcessId, SetForegroundWindow,
     SetWindowPos, SetWindowsHookExW, ShowWindow, SystemParametersInfoW, UnhookWindowsHookEx,
     HHOOK, HWND_TOPMOST, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, MB_ICONEXCLAMATION, SM_CXSCREEN,
-    SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SPI_GETDESKWALLPAPER, SPI_GETWORKAREA, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE,
-    SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_KEYBOARD_LL,
+    SM_CYSCREEN, SPI_GETDESKWALLPAPER, SPI_GETWORKAREA, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SW_HIDE, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WH_KEYBOARD_LL,
 };
 
 static BLOCKING: AtomicBool = AtomicBool::new(false);
@@ -202,6 +201,18 @@ pub fn desktop_wallpaper_data_url() -> Option<String> {
     None
 }
 
+pub fn is_foreground_our_process() -> bool {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() {
+            return false;
+        }
+        let mut fg_pid: u32 = 0;
+        let _ = GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+        fg_pid == GetCurrentProcessId()
+    }
+}
+
 pub fn force_foreground_raw(hwnd_raw: isize) {
     if hwnd_raw == 0 {
         return;
@@ -264,17 +275,6 @@ pub fn work_area() -> PixelRect {
             y: 0,
             w: pw,
             h: ph,
-        }
-    }
-}
-
-pub fn virtual_screen() -> PixelRect {
-    unsafe {
-        PixelRect {
-            x: GetSystemMetrics(SM_XVIRTUALSCREEN),
-            y: GetSystemMetrics(SM_YVIRTUALSCREEN),
-            w: GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1),
-            h: GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1),
         }
     }
 }

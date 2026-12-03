@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Default capability for Focus Lock windows","local":true,"windows":["main","lock-extra-*"],"permissions":["core:default","core:window:allow-start-dragging","core:window:allow-set-focus","core:window:allow-close"]}}
+{"default":{"identifier":"default","description":"Default capability for Focus Lock windows","local":true,"windows":["main","lock-*"],"permissions":["core:default","core:window:allow-start-dragging","core:window:allow-set-focus","core:window:allow-close"]}}
