@@ -1,0 +1,933 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Vazirmatn", "Segoe UI Variable Text", "Segoe UI", Tahoma, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  color: #ffffff;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==================== ۱) صفحهٔ تنظیمات ==================== */
+.setup-card {
+  width: calc(100% - 28px);
+  height: calc(100% - 28px);
+  margin: 14px;
+  padding: 18px 24px 20px 24px;
+  border-radius: 18px;
+  background: rgba(30, 30, 30, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  /* The Hard Mode section (challenge picker + blocked sites) makes the
+     setup taller; scroll instead of clipping the Start button. */
+  overflow-y: auto;
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-icon {
+  font-size: 20px;
+}
+
+.title-text {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ghost-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+  border-radius: 7px;
+  padding: 3px 6px;
+  cursor: pointer;
+  line-height: 1.3;
+  font-family: inherit;
+}
+
+.ghost-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.subtitle {
+  margin-top: 8px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.field-label {
+  display: block;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.66);
+  margin-bottom: 5px;
+}
+
+.small-label {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 6px;
+}
+
+.presets-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chip-btn {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 9px;
+  padding: 5px 10px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  background: rgba(255, 255, 255, 0.17);
+}
+
+.danger-chip {
+  border-color: rgba(232, 122, 94, 0.35);
+  color: #f6b09e;
+}
+
+.fields-grid.three-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.num-box {
+  width: 100%;
+  border-radius: 10px;
+  background: #1c1c1c;
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  padding: 8px 6px;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  direction: ltr;
+  outline: none;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.num-box:focus {
+  border-color: #2783de;
+}
+
+.section-block {
+  margin-top: 12px;
+}
+
+.mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mode-btn {
+  text-align: right;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-btn strong {
+  font-size: 12.5px;
+}
+
+.mode-btn span {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.mode-btn.active {
+  border-color: #2783de;
+  background: rgba(39, 131, 222, 0.18);
+}
+
+.mode-btn.hard.active {
+  border-color: #e87a5e;
+  background: rgba(232, 122, 94, 0.18);
+}
+
+.hard-picker {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(232, 122, 94, 0.09);
+  border: 1px solid rgba(232, 122, 94, 0.25);
+}
+
+.challenge-chips {
+  display: flex;
+  gap: 6px;
+}
+
+.ch-chip {
+  flex: 1;
+  padding: 5px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.ch-chip.active {
+  border-color: #e87a5e;
+  background: rgba(232, 122, 94, 0.28);
+  color: #ffffff;
+}
+
+.appearance-box {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.sliders-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.slider-item input[type="range"] {
+  width: 100%;
+  accent-color: #2783de;
+  cursor: pointer;
+}
+
+.checks-row {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+}
+
+.setup-error {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #e8836f;
+}
+
+.accent-btn {
+  margin-top: auto;
+  width: 100%;
+  border: none;
+  border-radius: 11px;
+  background: #2783de;
+  padding: 10px 14px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.accent-btn:hover {
+  background: #3e95ea;
+}
+
+.compact-btn {
+  margin-top: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+/* ==================== ۲) کارت کوچک زمان کار (خلوت و تمیز) ==================== */
+.widget-card {
+  --w-bg-alpha: 0.96;
+  --w-scale: 1;
+  position: relative;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  margin: 8px;
+  padding: 9px 13px 10px 13px;
+  border-radius: 14px;
+  background: rgba(28, 28, 30, var(--w-bg-alpha));
+  border: 1px solid rgba(255, 255, 255, calc(0.18 * var(--w-bg-alpha)));
+  box-shadow: 0 3px 14px rgba(0, 0, 0, calc(0.45 * var(--w-bg-alpha)));
+  display: flex;
+  flex-direction: column;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.widget-compact {
+  zoom: var(--w-scale);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  position: relative;
+}
+
+/* در حالت بدون حاشیه یا شفافیت ۰، فقط ساعت و خط پیشرفت همیشه واضح می‌مانند */
+.widget-card.borderless {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.widget-card.borderless .widget-top,
+.widget-card.borderless .resize-grip {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.widget-card.borderless:hover,
+.widget-card.borderless.alt-active {
+  background: rgba(24, 24, 26, 0.52) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.widget-card.borderless:hover .widget-top,
+.widget-card.borderless:hover .resize-grip,
+.widget-card.borderless.alt-active .widget-top {
+  opacity: 1;
+}
+
+.widget-card.pre-break:not(.borderless) {
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
+}
+
+@keyframes borderlessBlink {
+  0%, 100% {
+    color: #fbbf24;
+    opacity: 1;
+    text-shadow: 0 0 14px rgba(245, 158, 11, 0.85), 0 2px 6px rgba(0, 0, 0, 0.85);
+  }
+  50% {
+    color: #ffffff;
+    opacity: 0.32;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  }
+}
+
+.widget-card.borderless.pre-break .w-clock {
+  animation: borderlessBlink 0.9s ease-in-out infinite;
+}
+
+.widget-card.editor-mode,
+.widget-card.challenge-mode {
+  background: rgba(28, 28, 30, 0.98) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6) !important;
+}
+
+.widget-card.editor-mode.pre-break {
+  border-color: rgba(245, 158, 11, 0.8) !important;
+}
+
+.widget-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.widget-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5e9fe8;
+  flex-shrink: 0;
+}
+
+.status-dot.paused {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.status-dot.warning {
+  background: #f59e0b;
+}
+
+.status-dot.hard {
+  background: #e87a5e;
+}
+
+.w-phase {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+}
+
+.widget-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.widget-actions .ghost-btn {
+  font-size: 12px;
+  padding: 2px 5px;
+}
+
+/* ساعت همیشه کاملاً واضح می‌ماند و با شفافیت پس‌زمینه محو نمی‌شود */
+.w-clock {
+  font-size: 40px;
+  font-weight: 700;
+  color: #ffffff;
+  direction: ltr;
+  text-align: center;
+  line-height: 1.05;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+}
+
+.w-clock.paused {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.mini-accent-btn {
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  font-size: 10px;
+  padding: 1px 6px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.track {
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.w-track {
+  height: 3.5px;
+}
+
+.bar {
+  height: 100%;
+  border-radius: 999px;
+  width: 0%;
+}
+
+.w-bar {
+  background: #5e9fe8;
+}
+
+.w-bar.warning {
+  background: #f59e0b;
+}
+
+.resize-grip {
+  position: absolute;
+  left: -3px;
+  bottom: -4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: nwse-resize;
+  padding: 2px 4px;
+}
+
+.resize-grip:hover {
+  color: #ffffff;
+}
+
+/* ==================== کشوی ویرایش زنده ==================== */
+.widget-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.editor-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ed-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.editor-section {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.quick-delta-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.editor-grid.two-by-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+}
+
+.mini-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.mini-input {
+  width: 100%;
+  border-radius: 7px;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  direction: ltr;
+  padding: 4px 6px;
+  outline: none;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.mini-input:focus {
+  border-color: #2783de;
+}
+
+.text-input {
+  width: 100%;
+  border-radius: 7px;
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 13px;
+  direction: ltr;
+  text-align: left;
+  padding: 7px 9px;
+  outline: none;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.text-input:focus {
+  border-color: #2783de;
+}
+
+.small-hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  margin-top: 5px;
+  line-height: 1.5;
+}
+
+.w-block-note {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 2px;
+  direction: ltr;
+  text-align: center;
+}
+
+.editor-session-actions {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+/* ==================== ۳) صفحهٔ قفل زمان استراحت (نرم، خوانا و آرامش‌بخش + بک‌گراند ویندوز) ==================== */
+@keyframes lockCardIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.lock-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse 85% 90% at 50% 35%, #163325 0%, #0c1712 100%);
+  overflow: hidden;
+}
+
+.lock-wallpaper {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.lock-wallpaper.has-image {
+  opacity: 1;
+}
+
+.lock-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 16, 13, 0.48);
+  backdrop-filter: blur(7px);
+}
+
+.lock-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 540px;
+  max-width: 90vw;
+  padding: 30px 32px;
+  border-radius: 26px;
+  background: rgba(15, 22, 19, 0.56);
+  backdrop-filter: blur(20px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+  animation: lockCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lock-pill {
+  background: rgba(114, 188, 143, 0.15);
+  border: 1px solid rgba(155, 224, 183, 0.2);
+  border-radius: 999px;
+  padding: 6px 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7cd49e;
+  box-shadow: 0 0 8px rgba(124, 212, 158, 0.65);
+}
+
+.lock-pill-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: #a9e6c1;
+}
+
+.l-clock {
+  font-size: 72px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+  color: #f8faf9;
+  direction: ltr;
+  line-height: 1.08;
+  margin: 14px 0 10px 0;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.22s ease;
+}
+
+.l-clock.paused {
+  opacity: 0.48;
+}
+
+.l-track {
+  width: 330px;
+  max-width: 78vw;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.l-bar {
+  background: linear-gradient(90deg, #68c18b, #8be0ad);
+  transition: width 0.22s linear;
+}
+
+.dots-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cycle-dot {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.l-dots {
+  margin-top: 15px;
+}
+
+.lock-controls {
+  margin-top: 20px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.lock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.lock-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.26);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.lock-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.lock-btn-primary {
+  background: rgba(114, 188, 143, 0.16);
+  border-color: rgba(143, 211, 172, 0.28);
+  color: #d6f5e3;
+}
+
+.lock-btn-primary:hover {
+  background: rgba(114, 188, 143, 0.26);
+  border-color: rgba(143, 211, 172, 0.42);
+}
+
+.lock-btn-danger {
+  color: rgba(255, 210, 198, 0.92);
+}
+
+.lock-btn-danger:hover {
+  background: rgba(232, 122, 94, 0.18);
+  border-color: rgba(232, 122, 94, 0.36);
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.btn-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.emergency-link {
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(232, 122, 94, 0.32);
+  background: rgba(232, 122, 94, 0.12);
+  color: #f6b29f;
+  border-radius: 12px;
+  padding: 8px 15px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.emergency-link:hover {
+  background: rgba(232, 122, 94, 0.22);
+  border-color: rgba(232, 122, 94, 0.48);
+  transform: translateY(-1px);
+}
+
+.l-msg {
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: 18px;
+}
+
+.l-hint {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 6px;
+}
+
+/* ==================== مودال چالش سخت ==================== */
+.challenge-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: right;
+}
+
+.lock-challenge {
+  margin-top: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(20, 24, 22, 0.94);
+  border: 1px solid rgba(232, 122, 94, 0.4);
+}
+
+.ch-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f49b83;
+}
+
+.ch-prompt {
+  padding: 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  direction: ltr;
+  text-align: center;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12.5px;
+  word-break: break-all;
+  color: #ffffff;
+}
+
+.ch-input {
+  width: 100%;
+  border-radius: 8px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  padding: 7px 10px;
+  direction: ltr;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.hold-btn {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 122, 94, 0.6);
+  background: rgba(232, 122, 94, 0.2);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.hold-bar {
+  background: #e87a5e;
+}

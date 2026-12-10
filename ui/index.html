@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Lock</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="root">
+    <!-- ۱) صفحهٔ خوش‌آمد و تنظیمات -->
+    <section id="setup-panel" class="card setup-card hidden" data-drag-surface="true">
+      <div class="header-row" data-drag-surface="true">
+        <div class="title-group" data-drag-surface="true">
+          <span class="title-icon" data-drag-surface="true">⏱</span>
+          <h1 class="title-text" data-drag-surface="true">تایمر تمرکز</h1>
+        </div>
+        <button id="close-btn" class="ghost-btn" title="بستن برنامه" type="button">✕</button>
+      </div>
+
+      <p class="subtitle" data-drag-surface="true">
+        زمان کار و استراحت را تنظیم کن؛ در زمان کار آزادی و در زمان استراحت صفحه قفل می‌شود.
+      </p>
+
+      <div class="field-label" data-drag-surface="true">پیش‌تنظیم‌ها</div>
+      <div id="presets" class="presets-row"></div>
+
+      <div class="fields-grid three-cols">
+        <div class="field-item">
+          <label class="field-label" for="work-box">کار (دقیقه)</label>
+          <input id="work-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="30" />
+        </div>
+        <div class="field-item">
+          <label class="field-label" for="break-box">استراحت (دقیقه)</label>
+          <input id="break-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="5" />
+        </div>
+        <div class="field-item">
+          <label class="field-label" for="cycles-box">دوره‌ها</label>
+          <input id="cycles-box" class="num-box" type="text" inputmode="numeric" maxlength="3" value="4" />
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="field-label">حالت اجرا</div>
+        <div class="mode-toggle">
+          <button id="mode-normal-btn" class="mode-btn active" type="button">
+            <strong>حالت عادی (Normal)</strong>
+            <span>ویرایش، توقف، مکث و رد کردن آزاد</span>
+          </button>
+          <button id="mode-hard-btn" class="mode-btn" type="button">
+            <strong>حالت سخت (Hard Mode)</strong>
+            <span>قفل زمان؛ خروج فقط با چالش سخت</span>
+          </button>
+        </div>
+
+        <div id="hard-challenge-picker" class="hard-picker hidden">
+          <span class="small-label">چالش خروج اضطراری:</span>
+          <div class="challenge-chips">
+            <button class="ch-chip active" data-challenge="random_text" type="button">کد تصادفی</button>
+            <button class="ch-chip" data-challenge="math" type="button">۴ معادله ریاضی</button>
+            <button class="ch-chip" data-challenge="hold" type="button">نگه‌داشتن ۲۰ ثانیه</button>
+          </div>
+        </div>
+
+        <div id="blocked-sites-section" class="hard-picker hidden">
+          <label class="small-label" for="blocked-sites-box">سایت‌های بلاک‌شده در حالت سخت:</label>
+          <input id="blocked-sites-box" class="text-input" type="text" placeholder="مثلاً instagram.com, youtube.com" autocomplete="off" spellcheck="false" />
+          <div class="small-hint">در طول سشن سخت، این سایت‌ها در همهٔ مرورگرها باز نمی‌شوند. برای بلاک شدن، برنامه را با Run as administrator اجرا کن. اگر در مرورگر DNS امن (Secure DNS) روشن باشد، بلاک دور زده می‌شود؛ آن را خاموش کن.</div>
+        </div>
+      </div>
+
+      <div class="section-block appearance-box">
+        <div class="sliders-row">
+          <label class="slider-item">
+            <span>اندازه ویجت: <strong id="setup-scale-val">100%</strong></span>
+            <input id="setup-scale" type="range" min="75" max="180" step="5" value="100" />
+          </label>
+          <label class="slider-item">
+            <span>شفافیت پس‌زمینه و حاشیه: <strong id="setup-opacity-val">96%</strong></span>
+            <input id="setup-opacity" type="range" min="0" max="100" step="2" value="96" />
+          </label>
+        </div>
+        <div class="checks-row">
+          <label class="check-item"><input id="setup-borderless" type="checkbox" /> حذف حاشیه و زمینه</label>
+          <label class="check-item"><input id="setup-click-through" type="checkbox" /> عبور کلیک (نگه‌داشتن Alt)</label>
+        </div>
+      </div>
+
+      <div id="setup-error" class="setup-error hidden"></div>
+
+      <button id="start-btn" class="accent-btn" type="button">شروع تمرکز</button>
+    </section>
+
+    <!-- ۲) کارت کوچک زمان کار (ساده و خلوت) -->
+    <section id="widget-panel" class="card widget-card hidden" data-drag-surface="true">
+      <div id="widget-compact" class="widget-compact" data-drag-surface="true">
+        <div class="widget-top" data-drag-surface="true">
+          <div class="widget-status" data-drag-surface="true">
+            <span id="w-dot" class="status-dot"></span>
+            <span id="w-phase" class="w-phase" data-drag-surface="true">کار ۱/۴</span>
+            <button id="w-plus5-btn" class="mini-accent-btn hidden" title="افزودن ۵ دقیقه" type="button">+۵د</button>
+          </div>
+          <div class="widget-actions">
+            <button id="pause-btn" class="ghost-btn" title="توقف موقت (Space)" type="button">⏸</button>
+            <button id="edit-btn" class="ghost-btn" title="تنظیمات و ویرایش" type="button">⚙</button>
+            <button id="w-emergency-btn" class="ghost-btn hidden" title="خروج اضطراری" type="button">🔓</button>
+          </div>
+        </div>
+
+        <div id="w-clock" class="w-clock" data-drag-surface="true">30:00</div>
+
+        <div id="w-block-note" class="w-block-note hidden" data-drag-surface="true"></div>
+
+        <div class="track w-track" data-drag-surface="true">
+          <div id="w-bar" class="bar w-bar"></div>
+        </div>
+
+        <div id="resize-grip" class="resize-grip" title="تغییر اندازه ویجت">⤢</div>
+      </div>
+
+      <!-- کشوی ویرایش زنده + کنترل‌ها + ظاهر -->
+      <div id="widget-editor" class="widget-editor hidden">
+        <div class="editor-header">
+          <span id="editor-title" class="editor-title">تنظیمات و ویرایش</span>
+          <button id="editor-close-btn" class="ghost-btn" type="button">✕</button>
+        </div>
+
+        <div id="ed-warning-banner" class="ed-warning hidden">
+          <span id="ed-warning-text">⏳ نزدیک به پایان زمان کار!</span>
+          <button id="ed-plus5-btn" class="mini-accent-btn" type="button">+۵د</button>
+        </div>
+
+        <div id="live-time-section" class="editor-section">
+          <div class="quick-delta-row">
+            <button class="chip-btn delta-btn" data-delta="-300" type="button">-۵د</button>
+            <button class="chip-btn delta-btn" data-delta="-60" type="button">-۱د</button>
+            <button class="chip-btn delta-btn" data-delta="60" type="button">+۱د</button>
+            <button class="chip-btn delta-btn" data-delta="300" type="button">+۵د</button>
+          </div>
+          <div class="editor-grid two-by-two">
+            <label class="mini-field">
+              <span>باقی‌مانده (دقیقه)</span>
+              <input id="ed-rem-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
+            </label>
+            <label class="mini-field">
+              <span>دوره‌ها</span>
+              <input id="ed-cycles-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
+            </label>
+            <label class="mini-field">
+              <span>زمان کار</span>
+              <input id="ed-work-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
+            </label>
+            <label class="mini-field">
+              <span>استراحت</span>
+              <input id="ed-break-box" class="mini-input" type="text" inputmode="numeric" maxlength="3" />
+            </label>
+          </div>
+          <div id="ed-error" class="setup-error hidden"></div>
+          <button id="ed-apply-btn" class="accent-btn compact-btn" type="button">اعمال زمان‌ها بدون قطع تایمر</button>
+
+          <div class="editor-session-actions">
+            <button id="w-skip-btn" class="chip-btn" type="button">⏭ رفتن به استراحت</button>
+            <button id="stop-btn" class="chip-btn danger-chip" type="button">⏹ توقف سشن</button>
+          </div>
+        </div>
+
+        <div class="editor-section">
+          <div class="sliders-row">
+            <label class="slider-item">
+              <span>اندازه: <strong id="ed-scale-val">100%</strong></span>
+              <input id="ed-scale" type="range" min="75" max="180" step="5" value="100" />
+            </label>
+            <label class="slider-item">
+              <span>شفافیت پس‌زمینه: <strong id="ed-opacity-val">96%</strong></span>
+              <input id="ed-opacity" type="range" min="0" max="100" step="2" value="96" />
+            </label>
+          </div>
+          <div class="checks-row">
+            <label class="check-item"><input id="ed-borderless" type="checkbox" /> حذف حاشیه و زمینه</label>
+            <label class="check-item"><input id="ed-click-through" type="checkbox" /> عبور کلیک (Alt)</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- مودال چالش سخت داخل ویجت (در Hard Mode) -->
+      <div id="w-challenge-box" class="challenge-card hidden"></div>
+    </section>
+
+    <!-- ۳) صفحهٔ قفل زمان استراحت -->
+    <section id="lock-panel" class="lock-panel hidden">
+      <div id="lock-wallpaper" class="lock-wallpaper"></div>
+      <div class="lock-scrim"></div>
+      <div id="lock-center" class="lock-center">
+        <div class="lock-pill">
+          <span class="lock-pill-dot"></span>
+          <span id="l-phase" class="lock-pill-text">استراحت</span>
+        </div>
+
+        <div id="l-clock" class="l-clock">05:00</div>
+
+        <div class="track l-track">
+          <div id="l-bar" class="bar l-bar"></div>
+        </div>
+
+        <div id="l-dots" class="dots-row l-dots"></div>
+
+        <div id="l-controls" class="lock-controls">
+          <button id="l-pause-btn" class="lock-btn lock-btn-primary" type="button">
+            <span id="l-pause-icon" class="btn-icon" aria-hidden="true"></span>
+            <span id="l-pause-label">مکث استراحت</span>
+          </button>
+          <button id="l-skip-btn" class="lock-btn" type="button">
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            </span>
+            <span>رد کردن استراحت</span>
+          </button>
+          <button id="l-stop-btn" class="lock-btn lock-btn-danger" type="button">
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+            </span>
+            <span>توقف سشن</span>
+          </button>
+        </div>
+
+        <button id="l-emergency-btn" class="emergency-link hidden" type="button">
+          <span class="btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          </span>
+          <span>خروج اضطراری (چالش سخت)</span>
+        </button>
+
+        <p class="l-msg">از پشت کامپیوتر بلند شو، آب بخور و به چشم‌هایت استراحت بده.</p>
+        <p id="l-hint" class="l-hint"></p>
+
+        <div id="l-challenge-box" class="challenge-card lock-challenge hidden"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
